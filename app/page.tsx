@@ -3,9 +3,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
-import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
+import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'progress_check' | 'users'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_check' | 'users' | 'version_log'
 
 const negativeColumns = ['level_2_full_code','level_6_full_code','assignment_id','nama_principal','kategori','kbli_akhir','tahun_operasi','catatan','r27a_omzet','r26c_biaya_pembelian','r26b_biaya_produksi','r26d_biaya_operasional','nilai_tambah','link_fasih','source_file','source_folder']
 const kbliColumns = ['level_3_full_code','level_3_name','level_4_full_code','level_4_name','level_6_full_code','level_6_name','assignment_status_alias','nama_di_prelist','nama_usaha','kategori','kategori_2025','kbli_akhir','keg_utama','index1','link_fasih']
@@ -210,8 +210,10 @@ function App() {
   const nav = [
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
+    { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
     { id: 'progress_check', label: 'Progress Check', icon: BarChart3 },
-    { id: 'users', label: 'Manajemen Pengguna', icon: Users }
+    { id: 'users', label: 'Manajemen Pengguna', icon: Users },
+    { id: 'version_log', label: 'Version Log', icon: History }
   ] as const
   const tableCols = (tab === 'kbli' || tab === 'kbli_check') ? kbliColumns : negativeColumns
 
@@ -336,6 +338,10 @@ function App() {
         <main className="content">
           {tab === 'dashboard' ? (
             <Dashboard setTab={setTab} />
+          ) : tab === 'konfirmasi_kbli' ? (
+            <KonfirmasiKbliPage currentUser={currentUser} />
+          ) : tab === 'version_log' ? (
+            <VersionLogPage />
           ) : tab === 'progress_check' ? (
             <ProgressCheckPage
               currentUser={currentUser}
@@ -3266,5 +3272,654 @@ function UsersPage(){
   )
 }
 
+
+type KonfirmasiKbliRecord = {
+  id: number
+  assignmentId: string
+  index1: string
+  namaUsaha: string
+  namaKomersial: string
+  kodeProvinsi: string
+  kodeKabKota: string
+  kategoriAsal: string
+  kbliIsianPetugas: string
+  judulKbliAsal: string
+  jenisError: string
+  keteranganError: string
+  kegiatanUtama: string
+  produk: string
+  saran1Genai: string
+  judulSaran1Genai: string
+  saran2Genai: string
+  saran3Genai: string
+  flagGenai: string
+  statusVerifikasi: string
+  kodeKbliMenurutKabKota: string
+  isConfirmed: boolean
+  pilihanKonfirmasi: string
+}
+
+function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
+  const [items, setItems] = useState<KonfirmasiKbliRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('Semua')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [total, setTotal] = useState(0)
+  const [totalAll, setTotalAll] = useState(0)
+  const [sudahCount, setSudahCount] = useState(0)
+  const [belumCount, setBelumCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [savingId, setSavingId] = useState<number | null>(null)
+  const [openOtherId, setOpenOtherId] = useState<number | null>(null)
+  const [otherInputs, setOtherInputs] = useState<Record<number, string>>({})
+  const [toast, setToast] = useState<string>('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const loadData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true)
+    try {
+      const statusParam = statusFilter === 'Semua' ? '' : statusFilter
+      const url = `/api/konfirmasi-kbli?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&status=${encodeURIComponent(statusParam)}&_t=${Date.now()}`
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      const rows: KonfirmasiKbliRecord[] = Array.isArray(json.data) ? json.data : []
+      setItems(rows)
+      setTotal(typeof json.total === 'number' ? json.total : rows.length)
+      setTotalAll(typeof json.totalAll === 'number' ? json.totalAll : rows.length)
+      setSudahCount(typeof json.sudahCount === 'number' ? json.sudahCount : 0)
+      setBelumCount(typeof json.belumCount === 'number' ? json.belumCount : 0)
+      setTotalPages(typeof json.totalPages === 'number' ? json.totalPages : 1)
+    } catch (err) {
+      console.error('Failed to load konfirmasi_kbli:', err)
+    } finally {
+      if (showSpinner) setLoading(false)
+    }
+  }, [page, pageSize, debouncedQuery, statusFilter])
+
+  useEffect(() => {
+    loadData(true)
+  }, [loadData])
+
+  function showToast(msg: string) {
+    setToast(msg)
+    setTimeout(() => setToast(prev => (prev === msg ? '' : prev)), 2800)
+  }
+
+  async function submitChoice(
+    item: KonfirmasiKbliRecord,
+    choice: 'saran_1' | 'saran_2' | 'saran_3' | 'lainnya',
+    kbliValue: string
+  ) {
+    const cleanVal = kbliValue.trim()
+    if (!cleanVal) {
+      window.alert(
+        choice === 'lainnya'
+          ? 'Silakan isi kode KBLI (format teks) terlebih dahulu.'
+          : 'Kode saran KBLI tidak tersedia pada baris ini.'
+      )
+      return
+    }
+
+    setSavingId(item.id)
+    try {
+      const confirmedBy = currentUser?.name || currentUser?.username || 'Petugas'
+      const res = await fetch('/api/konfirmasi-kbli', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: item.id,
+          assignmentId: item.assignmentId,
+          choice,
+          kbliValue: cleanVal,
+          confirmedBy,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        window.alert(json?.error || 'Gagal menyimpan konfirmasi KBLI.')
+        return
+      }
+      if (json?.item) {
+        setItems(prev => prev.map(r => (r.id === item.id ? json.item : r)))
+        if (!item.isConfirmed) {
+          setSudahCount(c => c + 1)
+          setBelumCount(c => Math.max(0, c - 1))
+        }
+      }
+      if (choice === 'lainnya') {
+        setOpenOtherId(null)
+      }
+      showToast(`Konfirmasi KBLI ${item.namaUsaha} tersimpan (${cleanVal})`)
+    } catch (err) {
+      console.error('Failed to save konfirmasi_kbli:', err)
+      window.alert('Terjadi kesalahan saat menyimpan konfirmasi KBLI.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">VERIFIKASI KBLI</p>
+          <h1>Konfirmasi KBLI</h1>
+          <p className="muted">Daftar konfirmasi KBLI dari tabel database konfirmasi_kbli. Pilih Saran 1, Saran 2, Saran 3, atau isi kode KBLI lainnya.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="outline" onClick={() => loadData(true)} disabled={loading}>
+            <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            color: '#065f46',
+            fontSize: 13,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <CheckCircle2 style={{ width: 16, height: 16 }} />
+          {toast}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Daftar</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{totalAll}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Sudah Diverifikasi</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>{sudahCount}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Belum Diverifikasi</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{belumCount}</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div className="search-box" style={{ flex: '1 1 260px' }}>
+            <Search />
+            <input
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              placeholder="Cari nama usaha, assignment ID, kegiatan, produk, error, atau saran KBLI..."
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={e => {
+              setStatusFilter(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="Semua">Semua Status</option>
+            <option value="Belum Diverifikasi">Belum Diverifikasi</option>
+            <option value="Sudah Diverifikasi">Sudah Diverifikasi</option>
+          </select>
+          <select
+            value={pageSize}
+            onChange={e => {
+              setPageSize(Number(e.target.value))
+              setPage(1)
+            }}
+          >
+            <option value={10}>10 / halaman</option>
+            <option value={20}>20 / halaman</option>
+            <option value={50}>50 / halaman</option>
+            <option value={100}>100 / halaman</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 36, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Memuat daftar konfirmasi KBLI...
+          </div>
+        ) : items.length === 0 ? (
+          <div style={{ padding: 36, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Tidak ada data pada tabel <code>konfirmasi_kbli</code> yang sesuai filter.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px' }}>
+            {items.map((item, idx) => {
+              const isConfirmed = item.isConfirmed
+              const isOtherOpen = openOtherId === item.id || (item.pilihanKonfirmasi === 'lainnya' && openOtherId === null)
+              const otherText = otherInputs[item.id] ?? (item.pilihanKonfirmasi === 'lainnya' ? item.kodeKbliMenurutKabKota : '')
+              const isSaving = savingId === item.id
+              const rowNo = (page - 1) * pageSize + idx + 1
+
+              const choiceButtons: Array<{
+                key: 'saran_1' | 'saran_2' | 'saran_3'
+                label: string
+                code: string
+                desc?: string
+              }> = [
+                { key: 'saran_1', label: 'Saran 1', code: item.saran1Genai, desc: item.judulSaran1Genai },
+                { key: 'saran_2', label: 'Saran 2', code: item.saran2Genai },
+                { key: 'saran_3', label: 'Saran 3', code: item.saran3Genai },
+              ]
+
+              return (
+                <div
+                  key={`${item.id}-${item.assignmentId}`}
+                  style={{
+                    border: isConfirmed ? '1px solid #a7f3d0' : '1px solid #e2e8f0',
+                    background: isConfirmed ? '#f8fffc' : '#ffffff',
+                    borderRadius: 12,
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: '1 1 360px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b' }}>#{rowNo}</span>
+                        <strong style={{ fontSize: 15, color: '#0f172a' }}>{item.namaUsaha}</strong>
+                        {item.namaKomersial && item.namaKomersial !== item.namaUsaha && (
+                          <span style={{ fontSize: 12, color: '#475569' }}>({item.namaKomersial})</span>
+                        )}
+                        <span style={{ fontSize: 12, color: '#475569', background: '#f1f5f9', padding: '2px 8px', borderRadius: 6, fontFamily: 'monospace' }}>
+                          {item.assignmentId}
+                        </span>
+                        {item.kbliIsianPetugas && (
+                          <span style={{ fontSize: 12, color: '#1d4ed8', background: '#eff6ff', padding: '2px 8px', borderRadius: 6, fontWeight: 600 }}>
+                            KBLI Petugas: {item.kbliIsianPetugas}{item.kategoriAsal ? ` (${item.kategoriAsal})` : ''}
+                          </span>
+                        )}
+                        {item.flagGenai && (
+                          <span style={{ fontSize: 11, color: '#7c3aed', background: '#f5f3ff', padding: '2px 8px', borderRadius: 6, fontWeight: 600 }}>
+                            {item.flagGenai}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.judulKbliAsal && (
+                        <div style={{ fontSize: 12, color: '#475569' }}>
+                          <span style={{ fontWeight: 600 }}>Judul KBLI Asal: </span>{item.judulKbliAsal}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: 13, color: '#334155', lineHeight: 1.45 }}>
+                        <span style={{ color: '#64748b', fontWeight: 600 }}>Kegiatan Utama: </span>
+                        {item.kegiatanUtama}
+                        {item.produk && (
+                          <span> • <span style={{ color: '#64748b', fontWeight: 600 }}>Produk: </span>{item.produk}</span>
+                        )}
+                      </div>
+
+                      {(item.jenisError || item.keteranganError) && (
+                        <div style={{ fontSize: 12, color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '6px 10px', borderRadius: 8 }}>
+                          {item.jenisError && <strong>{item.jenisError}: </strong>}
+                          {item.keteranganError}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: '#64748b' }}>
+                        {(item.kodeProvinsi || item.kodeKabKota) && (
+                          <span>Wilayah: <strong>{item.kodeProvinsi}{item.kodeKabKota}</strong></span>
+                        )}
+                        {item.index1 && <span>Index1: <strong>{item.index1}</strong></span>}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <span className={isConfirmed ? 'badge done' : 'badge pending'}>
+                        {item.statusVerifikasi}
+                      </span>
+                      {item.kodeKbliMenurutKabKota && (
+                        <span style={{ fontSize: 12, color: '#065f46', fontWeight: 700, textAlign: 'right' }}>
+                          KBLI Kab/Kota: {item.kodeKbliMenurutKabKota}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4 Tombol Konfirmasi: Saran 1, Saran 2, Saran 3, Lainnya */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+                    {choiceButtons.map(btn => {
+                      const active = item.pilihanKonfirmasi === btn.key
+                      const hasVal = Boolean(btn.code)
+                      return (
+                        <button
+                          key={btn.key}
+                          type="button"
+                          disabled={isSaving || !hasVal}
+                          onClick={() => submitChoice(item, btn.key, btn.code)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '10px 12px',
+                            borderRadius: 9,
+                            border: active ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                            background: active ? '#e0f2fe' : '#f8fafc',
+                            color: '#0f172a',
+                            cursor: isSaving || !hasVal ? 'not-allowed' : 'pointer',
+                            opacity: hasVal ? 1 : 0.65,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: active ? '#0369a1' : '#334155' }}>
+                              {btn.label}
+                            </span>
+                            {active && <CheckCircle2 style={{ width: 15, height: 15, color: '#0284c7' }} />}
+                          </div>
+                          <span style={{ fontSize: 14, fontWeight: 700, color: hasVal ? '#0f172a' : '#94a3b8', fontFamily: 'monospace' }}>
+                            {hasVal ? btn.code : '-'}
+                          </span>
+                          {btn.desc && (
+                            <span style={{ fontSize: 11, color: '#475569', lineHeight: 1.35, wordBreak: 'break-word' }}>
+                              {btn.desc}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => {
+                        setOpenOtherId(prev => (prev === item.id ? null : item.id))
+                        setOtherInputs(prev => ({
+                          ...prev,
+                          [item.id]: prev[item.id] ?? (item.pilihanKonfirmasi === 'lainnya' ? item.kodeKbliMenurutKabKota : ''),
+                        }))
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        borderRadius: 9,
+                        border: item.pilihanKonfirmasi === 'lainnya' || isOtherOpen ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                        background: item.pilihanKonfirmasi === 'lainnya' ? '#e0f2fe' : '#f8fafc',
+                        color: '#0f172a',
+                        cursor: isSaving ? 'wait' : 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 3,
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: item.pilihanKonfirmasi === 'lainnya' ? '#0369a1' : '#334155' }}>
+                          Lainnya
+                        </span>
+                        {item.pilihanKonfirmasi === 'lainnya' && <CheckCircle2 style={{ width: 15, height: 15, color: '#0284c7' }} />}
+                      </div>
+                      <span style={{ fontSize: 12, color: '#475569', lineHeight: 1.35 }}>
+                        Isi kode KBLI (format teks)
+                      </span>
+                    </button>
+                  </div>
+
+                  {isOtherOpen && (
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault()
+                        submitChoice(item, 'lainnya', otherText)
+                      }}
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        background: '#f1f5f9',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    >
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={otherText}
+                        onChange={e => setOtherInputs(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        placeholder="Isi kode KBLI (format teks), contoh: 47112"
+                        style={{
+                          flex: '1 1 240px',
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid #cbd5e1',
+                          background: '#fff',
+                          fontSize: 13,
+                        }}
+                      />
+                      <button type="submit" className="primary" disabled={isSaving}>
+                        {isSaving ? 'Menyimpan...' : 'Simpan Kode KBLI'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        <div className="table-footer" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <span>
+            Menampilkan {items.length} dari {total} data (Halaman {page} dari {totalPages})
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="outline"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+            >
+              Sebelumnya
+            </button>
+            <button
+              className="outline"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}
+
+type VersionLogEntry = {
+  version: string
+  date: string
+  commit: string
+  notes: string[]
+}
+
+function VersionLogPage() {
+  const [loading, setLoading] = useState(true)
+  const [currentVersion, setCurrentVersion] = useState('1.01.1')
+  const [entries, setEntries] = useState<VersionLogEntry[]>([])
+  const [rawText, setRawText] = useState('')
+  const [viewMode, setViewMode] = useState<'list' | 'raw'>('list')
+
+  const loadVersionLog = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/version-log?_t=${Date.now()}`, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      setCurrentVersion(json.currentVersion || '1.01.1')
+      setEntries(Array.isArray(json.entries) ? json.entries : [])
+      setRawText(json.rawText || '')
+    } catch (err) {
+      console.error('Failed to load version log:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadVersionLog()
+  }, [loadVersionLog])
+
+  function downloadTxt() {
+    const blob = new Blob([rawText], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'VERSION_LOG.txt'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">RIWAYAT RILIS</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>Version Log</h1>
+            <span
+              style={{
+                background: '#e0f2fe',
+                color: '#0369a1',
+                border: '1px solid #bae6fd',
+                fontSize: 13,
+                fontWeight: 800,
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontFamily: 'monospace',
+              }}
+            >
+              v{currentVersion}
+            </span>
+          </div>
+          <p className="muted">
+            Catatan riwayat versi aplikasi (format <code>1.01.x</code>) yang otomatis bertambah setiap push dan tersimpan di <code>VERSION_LOG.txt</code>.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            className={viewMode === 'list' ? 'primary' : 'outline'}
+            onClick={() => setViewMode('list')}
+          >
+            Tampilan Daftar
+          </button>
+          <button
+            className={viewMode === 'raw' ? 'primary' : 'outline'}
+            onClick={() => setViewMode('raw')}
+          >
+            Teks (VERSION_LOG.txt)
+          </button>
+          <button className="outline" onClick={downloadTxt} disabled={!rawText}>
+            <Download style={{ width: 15, height: 15 }} /> Unduh .txt
+          </button>
+          <button className="outline" onClick={loadVersionLog} disabled={loading}>
+            <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      <section className="panel table-panel" style={{ padding: 16 }}>
+        {loading ? (
+          <div style={{ padding: 32, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Memuat riwayat versi...
+          </div>
+        ) : viewMode === 'raw' ? (
+          <pre
+            style={{
+              margin: 0,
+              padding: 16,
+              borderRadius: 10,
+              background: '#0f172a',
+              color: '#e2e8f0',
+              fontSize: 13,
+              lineHeight: 1.6,
+              overflowX: 'auto',
+              whiteSpace: 'pre-wrap',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            }}
+          >
+            {rawText}
+          </pre>
+        ) : entries.length === 0 ? (
+          <div style={{ padding: 32, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Belum ada catatan versi di <code>VERSION_LOG.txt</code>.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {entries.map((entry, idx) => (
+              <div
+                key={`${entry.version}-${idx}`}
+                style={{
+                  border: idx === 0 ? '1px solid #bae6fd' : '1px solid #e2e8f0',
+                  background: idx === 0 ? '#f8fcff' : '#ffffff',
+                  borderRadius: 12,
+                  padding: '14px 16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span
+                      style={{
+                        background: idx === 0 ? '#0284c7' : '#e2e8f0',
+                        color: idx === 0 ? '#ffffff' : '#0f172a',
+                        padding: '3px 10px',
+                        borderRadius: 8,
+                        fontSize: 13,
+                        fontWeight: 800,
+                        fontFamily: 'monospace',
+                      }}
+                    >
+                      v{entry.version}
+                    </span>
+                    {idx === 0 && <span className="badge done">Terbaru</span>}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#64748b' }}>
+                    <span>{entry.date}</span>
+                    {entry.commit && entry.commit !== '-' && (
+                      <span style={{ background: '#f1f5f9', padding: '2px 7px', borderRadius: 6, fontFamily: 'monospace', color: '#334155' }}>
+                        {entry.commit}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <ul style={{ margin: 0, paddingLeft: 18, color: '#334155', fontSize: 13, lineHeight: 1.6 }}>
+                  {entry.notes.map((note, nIdx) => (
+                    <li key={nIdx}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
 
 export default App

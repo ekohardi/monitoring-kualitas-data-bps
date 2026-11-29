@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start -p 3523",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "node scripts/migrate.js"
+    "db:migrate": "node scripts/migrate.js",
+    "version:bump": "node scripts/bump-version.mjs",
+    "push": "node scripts/bump-version.mjs && git push origin srvkantor"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

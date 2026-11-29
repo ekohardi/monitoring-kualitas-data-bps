@@ -1,0 +1,7 @@
+=== VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
+
+[1.01.1] - 2026-11-29 07:30 WIB | commit: local-head
+- Menambahkan menu Konfirmasi KBLI dengan layout daftar dari tabel database konfirmasi_kbli
+- Menambahkan 4 tombol konfirmasi tiap daftar: Saran 1, Saran 2, Saran 3, dan Lainnya (input kode KBLI format teks)
+- Menambahkan menu Version Log (mulai dari versi 1.01.1) dengan pencatatan riwayat otomatis ke VERSION_LOG.txt
+- Fitur sebelumnya (3ddd236): Server-side pagination, pencarian, dan filter dinamis pada menu KBLI Check

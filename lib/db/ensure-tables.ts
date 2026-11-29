@@ -240,6 +240,75 @@ export const initialSeedNtb = [
   }
 ]
 
+export const initialSeedKonfirmasiKbli = [
+  {
+    assignment_id: 'TBN-00124',
+    index1: 'IDX-001',
+    nama_usaha: 'Warung Sumber Rejeki',
+    nama_komersial: 'Sumber Rejeki',
+    kode_provinsi: '35',
+    kode_kab_kota: '23',
+    kategori_asal: 'G',
+    kbli_isian_petugas: '47111',
+    judul_kbli_asal: 'Perdagangan Eceran Berbagai Barang di Supermarket/Minimarket',
+    jenis_error: 'Ketidaksesuaian KBLI',
+    keterangan_error: 'Usaha merupakan warung kelontong tradisional, bukan minimarket modern',
+    kegiatan_utama: 'Penjualan sembako, beras, minyak goreng, dan kebutuhan pokok harian',
+    produk: 'Beras, minyak goreng, gula, mie instan',
+    saran_1_genai: '47112',
+    judul_saran_1_genai: 'Perdagangan Eceran Berbagai Macam Barang yang Utamanya Makanan, Minuman atau Tembakau Bukan di Minimarket/Supermarket',
+    saran_2_genai: '47219',
+    saran_3_genai: '47249',
+    flag_genai: 'PERLU_KONFIRMASI',
+    status_verifikasi: 'Belum Diverifikasi',
+    kode_kbli_menurut_kab_kota: '',
+  },
+  {
+    assignment_id: 'TBN-00125',
+    index1: 'IDX-002',
+    nama_usaha: 'Bengkel Maju Jaya',
+    nama_komersial: 'Bengkel Maju Jaya Motor',
+    kode_provinsi: '35',
+    kode_kab_kota: '23',
+    kategori_asal: 'G',
+    kbli_isian_petugas: '45201',
+    judul_kbli_asal: 'Reparasi Mobil',
+    jenis_error: 'Salah Kategori Kendaraan',
+    keterangan_error: 'Kegiatan utama adalah servis sepeda motor, bukan mobil',
+    kegiatan_utama: 'Reparasi dan pemeliharaan sepeda motor roda dua serta ganti oli',
+    produk: 'Jasa servis motor, ganti oli, tambal ban',
+    saran_1_genai: '45407',
+    judul_saran_1_genai: 'Reparasi dan Perawatan Sepeda Motor',
+    saran_2_genai: '45406',
+    saran_3_genai: '45201',
+    flag_genai: 'PERLU_KONFIRMASI',
+    status_verifikasi: 'Belum Diverifikasi',
+    kode_kbli_menurut_kab_kota: '',
+  },
+  {
+    assignment_id: 'TBN-00128',
+    index1: 'IDX-003',
+    nama_usaha: 'RM Ikan Bakar Tuban',
+    nama_komersial: 'Ikan Bakar Tuban',
+    kode_provinsi: '35',
+    kode_kab_kota: '23',
+    kategori_asal: 'I',
+    kbli_isian_petugas: '56101',
+    judul_kbli_asal: 'Restoran',
+    jenis_error: 'Skala Usaha',
+    keterangan_error: 'Lebih sesuai rumah/warung makan tradisional',
+    kegiatan_utama: 'Rumah makan tradisional olahan ikan laut dan aneka seafood',
+    produk: 'Ikan bakar, cumi goreng, sambal terasi',
+    saran_1_genai: '56102',
+    judul_saran_1_genai: 'Rumah/Warung Makan',
+    saran_2_genai: '56101',
+    saran_3_genai: '56103',
+    flag_genai: 'SESUAI_SARAN',
+    status_verifikasi: 'Sudah Diverifikasi',
+    kode_kbli_menurut_kab_kota: '56102',
+  },
+]
+
 // Ensures PostgreSQL tables, columns, and seed exist in database
 export async function ensureTables() {
   if (!process.env.DATABASE_URL) return
@@ -362,8 +431,37 @@ export async function ensureTables() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      CREATE TABLE IF NOT EXISTS konfirmasi_kbli (
+        id SERIAL PRIMARY KEY,
+        assignment_id VARCHAR(100),
+        index1 VARCHAR(100),
+        nama_usaha TEXT,
+        nama_komersial TEXT,
+        kode_provinsi VARCHAR(10),
+        kode_kab_kota VARCHAR(10),
+        kategori_asal VARCHAR(20),
+        kbli_isian_petugas VARCHAR(20),
+        judul_kbli_asal TEXT,
+        jenis_error VARCHAR(100),
+        keterangan_error TEXT,
+        kegiatan_utama TEXT,
+        produk TEXT,
+        saran_1_genai VARCHAR(20),
+        judul_saran_1_genai TEXT,
+        saran_2_genai VARCHAR(20),
+        saran_3_genai VARCHAR(20),
+        flag_genai VARCHAR(50),
+        status_verifikasi VARCHAR(50),
+        kode_kbli_menurut_kab_kota VARCHAR(20),
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
       CREATE INDEX IF NOT EXISTS idx_kbli_checks_assignment_id ON kbli_checks (assignment_id);
       CREATE INDEX IF NOT EXISTS idx_assignment_checks_aid ON assignment_checks (assignment_id);
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_assignment_id ON konfirmasi_kbli (assignment_id);
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_wilayah ON konfirmasi_kbli (kode_provinsi, kode_kab_kota);
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_status ON konfirmasi_kbli (status_verifikasi);
     `)
 
     try {
@@ -444,6 +542,26 @@ export async function ensureTables() {
           n.assignment_id, n.nama_principal, n.kategori, n.kbli_akhir, n.tahun_operasi, n.catatan,
           n.r27a_omzet, n.r26c_biaya_pembelian, n.r26b_biaya_produksi, n.r26d_biaya_operasional,
           n.nilai_tambah, n.level_2_full_code, n.level_6_full_code, n.link_fasih, n.source_file, n.source_folder
+        ]).catch(() => null)
+      }
+    }
+
+    const konfirmasiCountRes = await pool.query(`SELECT COUNT(*) AS c FROM konfirmasi_kbli`).catch(() => ({ rows: [{ c: 0 }] }))
+    const konfirmasiCount = parseInt(konfirmasiCountRes.rows[0]?.c || '0', 10)
+    if (konfirmasiCount === 0) {
+      for (const item of initialSeedKonfirmasiKbli) {
+        await pool.query(`
+          INSERT INTO konfirmasi_kbli (
+            assignment_id, index1, nama_usaha, nama_komersial, kode_provinsi, kode_kab_kota,
+            kategori_asal, kbli_isian_petugas, judul_kbli_asal, jenis_error, keterangan_error,
+            kegiatan_utama, produk, saran_1_genai, judul_saran_1_genai, saran_2_genai, saran_3_genai,
+            flag_genai, status_verifikasi, kode_kbli_menurut_kab_kota
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+        `, [
+          item.assignment_id, item.index1, item.nama_usaha, item.nama_komersial, item.kode_provinsi, item.kode_kab_kota,
+          item.kategori_asal, item.kbli_isian_petugas, item.judul_kbli_asal, item.jenis_error, item.keterangan_error,
+          item.kegiatan_utama, item.produk, item.saran_1_genai, item.judul_saran_1_genai, item.saran_2_genai, item.saran_3_genai,
+          item.flag_genai, item.status_verifikasi, item.kode_kbli_menurut_kab_kota
         ]).catch(() => null)
       }
     }
