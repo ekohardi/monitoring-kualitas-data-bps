@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.5] - 2026-11-29 08:26 WIB | commit: 165d257
+- fix filtered user_name (165d257)
+
 [1.01.4] - 2026-11-29 08:22 WIB | commit: 51be4da
 - add filtered assignment only show based on user_name (51be4da)
 
