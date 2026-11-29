@@ -148,6 +148,7 @@ export const konfirmasiKbli = pgTable('konfirmasi_kbli', {
   flagGenai: text('flag_genai'),
   statusVerifikasi: text('status_verifikasi'),
   kodeKbliMenurutKabKota: text('kode_kbli_menurut_kab_kota'),
+  userName: text('user_name'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 })

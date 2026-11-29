@@ -262,6 +262,7 @@ export const initialSeedKonfirmasiKbli = [
     flag_genai: 'PERLU_KONFIRMASI',
     status_verifikasi: 'Belum Diverifikasi',
     kode_kbli_menurut_kab_kota: '',
+    user_name: 'Dwi Santoso',
   },
   {
     assignment_id: 'TBN-00125',
@@ -284,6 +285,7 @@ export const initialSeedKonfirmasiKbli = [
     flag_genai: 'PERLU_KONFIRMASI',
     status_verifikasi: 'Belum Diverifikasi',
     kode_kbli_menurut_kab_kota: '',
+    user_name: 'Dwi Santoso',
   },
   {
     assignment_id: 'TBN-00128',
@@ -453,9 +455,12 @@ export async function ensureTables() {
         flag_genai VARCHAR(50),
         status_verifikasi VARCHAR(50),
         kode_kbli_menurut_kab_kota VARCHAR(20),
+        user_name TEXT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE konfirmasi_kbli ADD COLUMN IF NOT EXISTS user_name TEXT;
 
       CREATE INDEX IF NOT EXISTS idx_kbli_checks_assignment_id ON kbli_checks (assignment_id);
       CREATE INDEX IF NOT EXISTS idx_assignment_checks_aid ON assignment_checks (assignment_id);
@@ -555,13 +560,13 @@ export async function ensureTables() {
             assignment_id, index1, nama_usaha, nama_komersial, kode_provinsi, kode_kab_kota,
             kategori_asal, kbli_isian_petugas, judul_kbli_asal, jenis_error, keterangan_error,
             kegiatan_utama, produk, saran_1_genai, judul_saran_1_genai, saran_2_genai, saran_3_genai,
-            flag_genai, status_verifikasi, kode_kbli_menurut_kab_kota
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+            flag_genai, status_verifikasi, kode_kbli_menurut_kab_kota, user_name
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
         `, [
           item.assignment_id, item.index1, item.nama_usaha, item.nama_komersial, item.kode_provinsi, item.kode_kab_kota,
           item.kategori_asal, item.kbli_isian_petugas, item.judul_kbli_asal, item.jenis_error, item.keterangan_error,
           item.kegiatan_utama, item.produk, item.saran_1_genai, item.judul_saran_1_genai, item.saran_2_genai, item.saran_3_genai,
-          item.flag_genai, item.status_verifikasi, item.kode_kbli_menurut_kab_kota
+          item.flag_genai, item.status_verifikasi, item.kode_kbli_menurut_kab_kota, (item as any).user_name || ''
         ]).catch(() => null)
       }
     }

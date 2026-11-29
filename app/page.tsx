@@ -3295,6 +3295,7 @@ type KonfirmasiKbliRecord = {
   flagGenai: string
   statusVerifikasi: string
   kodeKbliMenurutKabKota: string
+  userName: string
   isConfirmed: boolean
   pilihanKonfirmasi: string
 }
@@ -3316,6 +3317,13 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
   const [openOtherId, setOpenOtherId] = useState<number | null>(null)
   const [otherInputs, setOtherInputs] = useState<Record<number, string>>({})
   const [toast, setToast] = useState<string>('')
+  const [importOpen, setImportOpen] = useState(false)
+  const [importRows, setImportRows] = useState<Record<string, string>[]>([])
+  const [importFileName, setImportFileName] = useState('')
+  const [importHeaders, setImportHeaders] = useState<string[]>([])
+  const [importLoading, setImportLoading] = useState(false)
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
+  const [importError, setImportError] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -3409,6 +3417,138 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
     }
   }
 
+  function downloadKonfirmasiTemplate() {
+    const headers = [
+      'assignment_id',
+      'index1',
+      'nama_usaha',
+      'nama_komersial',
+      'kode_provinsi',
+      'kode_kab_kota',
+      'kategori_asal',
+      'kbli_isian_petugas',
+      'judul_kbli_asal',
+      'jenis_error',
+      'keterangan_error',
+      'kegiatan_utama',
+      'produk',
+      'saran_1_genai',
+      'judul_saran_1_genai',
+      'saran_2_genai',
+      'saran_3_genai',
+      'flag_genai',
+      'status_verifikasi',
+      'kode_kbli_menurut_kab_kota',
+      'user_name',
+    ]
+    const sample = [
+      'TBN-00130',
+      'IDX-010',
+      'Toko Makmur',
+      'Makmur Jaya',
+      '35',
+      '23',
+      'G',
+      '47111',
+      'Perdagangan Eceran Minimarket',
+      'Ketidaksesuaian KBLI',
+      'Warung kelontong tradisional',
+      'Menjual sembako dan kebutuhan harian',
+      'Beras, minyak goreng, gula',
+      '47112',
+      'Perdagangan Eceran Bukan Minimarket',
+      '47219',
+      '47249',
+      'PERLU_KONFIRMASI',
+      'Belum Diverifikasi',
+      '',
+      'Dwi Santoso',
+    ]
+    const csvContent = `${headers.join(',')}\n${sample.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')}\n`
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'template_import_konfirmasi_kbli.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setImportError('')
+    const file = e.target.files?.[0]
+    if (!file) return
+    setImportFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = ev => {
+      try {
+        const text = String(ev.target?.result || '')
+        const parsed = parseCsv(text)
+        if (!parsed.rows || parsed.rows.length === 0) {
+          setImportError('File CSV kosong atau tidak memiliki baris data yang valid.')
+          setImportRows([])
+          setImportHeaders([])
+          return
+        }
+        setImportRows(parsed.rows)
+        setImportHeaders(parsed.headers)
+      } catch (err) {
+        console.error('CSV parse error:', err)
+        setImportError('Gagal membaca file CSV. Pastikan format file valid.')
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  async function executeCsvImport() {
+    if (importRows.length === 0) return
+    setImportLoading(true)
+    setImportError('')
+    const totalRows = importRows.length
+    setImportProgress({ done: 0, total: totalRows })
+
+    const batchSize = 250
+    let totalImported = 0
+    let totalCreated = 0
+    let totalUpdated = 0
+
+    try {
+      const confirmedBy = currentUser?.name || currentUser?.username || 'Petugas'
+      for (let i = 0; i < totalRows; i += batchSize) {
+        const chunk = importRows.slice(i, i + batchSize)
+        const res = await fetch('/api/konfirmasi-kbli', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'import',
+            rows: chunk,
+            confirmedBy,
+          }),
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok) {
+          throw new Error(json?.error || `Gagal import batch ${Math.floor(i / batchSize) + 1}`)
+        }
+        totalImported += json?.importedCount || 0
+        totalCreated += json?.createdCount || 0
+        totalUpdated += json?.updatedCount || 0
+        setImportProgress({ done: Math.min(i + chunk.length, totalRows), total: totalRows })
+      }
+
+      setImportOpen(false)
+      setImportRows([])
+      setImportFileName('')
+      setImportHeaders([])
+      await loadData(true)
+      showToast(`Import berhasil: ${totalImported} data (${totalCreated} baru, ${totalUpdated} diperbarui)`)
+    } catch (err: any) {
+      setImportError(err?.message || 'Terjadi kesalahan saat mengimpor CSV.')
+    } finally {
+      setImportLoading(false)
+      setImportProgress(null)
+    }
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -3417,7 +3557,22 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
           <h1>Konfirmasi KBLI</h1>
           <p className="muted">Daftar konfirmasi KBLI dari tabel database konfirmasi_kbli. Pilih Saran 1, Saran 2, Saran 3, atau isi kode KBLI lainnya.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="outline" onClick={downloadKonfirmasiTemplate}>
+            <Download style={{ width: 15, height: 15 }} /> Template CSV
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              setImportError('')
+              setImportRows([])
+              setImportFileName('')
+              setImportHeaders([])
+              setImportOpen(true)
+            }}
+          >
+            <Upload style={{ width: 15, height: 15 }} /> Import CSV
+          </button>
           <button className="outline" onClick={() => loadData(true)} disabled={loading}>
             <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
           </button>
@@ -3581,6 +3736,7 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
                       )}
 
                       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: '#64748b' }}>
+                        {item.userName && <span>User: <strong>{item.userName}</strong></span>}
                         {(item.kodeProvinsi || item.kodeKabKota) && (
                           <span>Wilayah: <strong>{item.kodeProvinsi}{item.kodeKabKota}</strong></span>
                         )}
@@ -3745,6 +3901,90 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
           </div>
         </div>
       </section>
+
+      {importOpen && (
+        <div className="modal-backdrop" onClick={() => !importLoading && setImportOpen(false)}>
+          <div className="user-modal" style={{ maxWidth: 560 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow blue">IMPORT DATA CSV</p>
+                <h2>Import ke Tabel konfirmasi_kbli</h2>
+              </div>
+              <button className="close-modal" disabled={importLoading} onClick={() => setImportOpen(false)}>
+                <X />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                Unggah file CSV (pemisah koma <code>,</code> atau titik koma <code>;</code>). Jika <code>assignment_id</code> sudah ada di database, data akan diperbarui; jika belum, data akan ditambahkan.
+              </p>
+
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={importLoading}
+                onChange={handleCsvFileChange}
+                style={{
+                  padding: 10,
+                  border: '1px dashed #94a3b8',
+                  borderRadius: 8,
+                  background: '#f8fafc',
+                  fontSize: 13,
+                }}
+              />
+
+              {importError && (
+                <div style={{ padding: '10px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+                  {importError}
+                </div>
+              )}
+
+              {importRows.length > 0 && (
+                <div style={{ padding: '12px', borderRadius: 8, background: '#f0f9ff', border: '1px solid #bae6fd', fontSize: 13, color: '#0c4a6e' }}>
+                  <div><strong>File:</strong> {importFileName}</div>
+                  <div><strong>Jumlah baris siap impor:</strong> {importRows.length} baris</div>
+                  <div style={{ marginTop: 4, fontSize: 12, color: '#0369a1' }}>
+                    <strong>Kolom terdeteksi ({importHeaders.length}):</strong> {importHeaders.slice(0, 8).join(', ')}{importHeaders.length > 8 ? ', ...' : ''}
+                  </div>
+                </div>
+              )}
+
+              {importProgress && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                    <span>Mengimpor data...</span>
+                    <span>{importProgress.done} / {importProgress.total}</span>
+                  </div>
+                  <div style={{ width: '100%', height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`,
+                        height: '100%',
+                        background: '#0284c7',
+                        transition: 'width 0.2s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 16 }}>
+              <button className="outline" disabled={importLoading} onClick={() => setImportOpen(false)}>
+                Batal
+              </button>
+              <button
+                className="primary"
+                disabled={importLoading || importRows.length === 0}
+                onClick={executeCsvImport}
+              >
+                {importLoading ? 'Mengimpor...' : `Impor ${importRows.length || ''} Data`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
