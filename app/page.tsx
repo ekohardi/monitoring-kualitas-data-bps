@@ -3578,7 +3578,7 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
                 borderRadius: 999,
               }}
             >
-              {isAdmin ? 'Admin: Semua Data' : `Filter User: ${loginName || loginUser || '-'}`}
+              {isAdmin ? 'Admin: Semua Data' : `Filter User: ${loginUser || loginName || '-'}`}
             </span>
           </div>
           <p className="muted">Daftar konfirmasi KBLI dari tabel database konfirmasi_kbli. Pilih Saran 1, Saran 2, Saran 3, atau isi kode KBLI lainnya.</p>

@@ -108,9 +108,8 @@ export async function GET(request: Request) {
   const resolvedUsername = str(sessionUser?.username) || str(searchParams.get('loginUser'))
   const resolvedName = str(sessionUser?.name) || str(searchParams.get('loginName'))
   const isAdmin = resolvedRole.toLowerCase().includes('admin')
-  const userKeys = Array.from(
-    new Set([resolvedUsername, resolvedName].map(v => v.toLowerCase()).filter(Boolean))
-  )
+  const primaryUser = resolvedUsername || resolvedName
+  const userKeys = primaryUser ? [primaryUser.toLowerCase()] : []
 
   try {
     if (process.env.DATABASE_URL) {
@@ -235,7 +234,7 @@ export async function GET(request: Request) {
         totalPages,
         userNames,
         isAdmin,
-        scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
+        scopedUser: isAdmin ? null : (primaryUser || null),
       }, { headers })
     }
   } catch (error) {
@@ -305,7 +304,7 @@ export async function GET(request: Request) {
     totalPages,
     userNames,
     isAdmin,
-    scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
+    scopedUser: isAdmin ? null : (primaryUser || null),
   }, { headers })
 }
 
