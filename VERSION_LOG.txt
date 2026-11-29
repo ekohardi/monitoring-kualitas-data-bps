@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.4] - 2026-11-29 08:22 WIB | commit: 51be4da
+- add filtered assignment only show based on user_name (51be4da)
+
 [1.01.3] - 2026-11-29 08:02 WIB | commit: 44a5d66
 - add import data in konfirmasi kbli menu (44a5d66)
 
