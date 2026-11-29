@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.3] - 2026-11-29 08:02 WIB | commit: 44a5d66
+- add import data in konfirmasi kbli menu (44a5d66)
+
 [1.01.2] - 2026-11-29 07:44 WIB | commit: d98b25a
 - Update menu konfirmasi kbli 29 nov 2026 (d98b25a)
 - feat(kbli): add server-side pagination, search, and dynamic filter dropdowns (3ddd236)
