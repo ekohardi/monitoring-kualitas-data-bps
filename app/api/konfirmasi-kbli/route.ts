@@ -1,3 +1,4 @@
+import { auth } from '@/lib/auth'
 import { pool } from '@/lib/db'
 import { ensureTables, initialSeedKonfirmasiKbli } from '@/lib/db/ensure-tables'
 import { NextResponse } from 'next/server'
@@ -100,12 +101,34 @@ export async function GET(request: Request) {
   const statusParam = (searchParams.get('status') || '').trim()
   const offset = (page - 1) * pageSize
 
+  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
+  const sessionUser = session?.user as Record<string, any> | undefined
+  const resolvedRole = str(sessionUser?.role) || str(searchParams.get('loginRole'))
+  const resolvedUsername = str(sessionUser?.username) || str(searchParams.get('loginUser'))
+  const resolvedName = str(sessionUser?.name) || str(searchParams.get('loginName'))
+  const isAdmin = resolvedRole.toLowerCase().includes('admin')
+  const userKeys = Array.from(
+    new Set([resolvedUsername, resolvedName].map(v => v.toLowerCase()).filter(Boolean))
+  )
+
   try {
     if (process.env.DATABASE_URL) {
       await ensureTables()
 
-      const whereConditions: string[] = []
-      const params: any[] = []
+      const baseConditions: string[] = []
+      const baseParams: any[] = []
+
+      if (!isAdmin) {
+        if (userKeys.length > 0) {
+          baseParams.push(userKeys)
+          baseConditions.push(`LOWER(TRIM(COALESCE(user_name, ''))) = ANY($${baseParams.length}::text[])`)
+        } else {
+          baseConditions.push('1 = 0')
+        }
+      }
+
+      const whereConditions: string[] = [...baseConditions]
+      const params: any[] = [...baseParams]
 
       if (search) {
         params.push(`%${search}%`)
@@ -145,6 +168,7 @@ export async function GET(request: Request) {
         }
       }
 
+      const baseWhereClause = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : ''
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
 
       const countSql = `SELECT COUNT(*) AS total FROM konfirmasi_kbli ${whereClause}`
@@ -156,6 +180,7 @@ export async function GET(request: Request) {
                OR COALESCE(status_verifikasi, '') ILIKE '%sudah%'
           ) AS sudah_count
         FROM konfirmasi_kbli
+        ${baseWhereClause}
       `
       const dataSql = `
         SELECT
@@ -174,7 +199,7 @@ export async function GET(request: Request) {
 
       const [countRes, statsRes, dataRes] = await Promise.all([
         pool.query(countSql, params).catch(() => ({ rows: [{ total: '0' }] })),
-        pool.query(statsSql).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
+        pool.query(statsSql, baseParams).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
         pool.query(dataSql, [...params, pageSize, offset]).catch(() => ({ rows: [] })),
       ])
 
@@ -194,6 +219,8 @@ export async function GET(request: Request) {
         page,
         pageSize,
         totalPages,
+        isAdmin,
+        scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
       }, { headers })
     }
   } catch (error) {
@@ -201,7 +228,13 @@ export async function GET(request: Request) {
   }
 
   // Fallback in-memory response
-  let filtered = memoryStore
+  const scopedMemory = isAdmin
+    ? memoryStore
+    : userKeys.length > 0
+      ? memoryStore.filter(item => userKeys.includes((item.userName || '').trim().toLowerCase()))
+      : []
+
+  let filtered = scopedMemory
   if (search) {
     const q = search.toLowerCase()
     filtered = filtered.filter(item =>
@@ -235,8 +268,8 @@ export async function GET(request: Request) {
   }
 
   const total = filtered.length
-  const totalAll = memoryStore.length
-  const sudahCount = memoryStore.filter(i => i.isConfirmed).length
+  const totalAll = scopedMemory.length
+  const sudahCount = scopedMemory.filter(i => i.isConfirmed).length
   const belumCount = Math.max(0, totalAll - sudahCount)
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const paginated = filtered.slice(offset, offset + pageSize)
@@ -250,6 +283,8 @@ export async function GET(request: Request) {
     page,
     pageSize,
     totalPages,
+    isAdmin,
+    scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
   }, { headers })
 }
 

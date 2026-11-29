@@ -3333,11 +3333,16 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
     return () => clearTimeout(timer)
   }, [searchInput])
 
+  const isAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
+  const loginUser = String(currentUser?.username || '')
+  const loginName = String(currentUser?.name || '')
+  const loginRole = String(currentUser?.role || '')
+
   const loadData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
       const statusParam = statusFilter === 'Semua' ? '' : statusFilter
-      const url = `/api/konfirmasi-kbli?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&status=${encodeURIComponent(statusParam)}&_t=${Date.now()}`
+      const url = `/api/konfirmasi-kbli?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&status=${encodeURIComponent(statusParam)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
@@ -3353,7 +3358,7 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
     } finally {
       if (showSpinner) setLoading(false)
     }
-  }, [page, pageSize, debouncedQuery, statusFilter])
+  }, [page, pageSize, debouncedQuery, statusFilter, loginUser, loginName, loginRole])
 
   useEffect(() => {
     loadData(true)
@@ -3554,25 +3559,44 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
       <div className="page-heading">
         <div>
           <p className="eyebrow blue">VERIFIKASI KBLI</p>
-          <h1>Konfirmasi KBLI</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>Konfirmasi KBLI</h1>
+            <span
+              style={{
+                background: isAdmin ? '#f0fdf4' : '#eff6ff',
+                color: isAdmin ? '#166534' : '#1d4ed8',
+                border: isAdmin ? '1px solid #bbf7d0' : '1px solid #bfdbfe',
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: 999,
+              }}
+            >
+              {isAdmin ? 'Admin: Semua Data' : `Filter User: ${loginName || loginUser || '-'}`}
+            </span>
+          </div>
           <p className="muted">Daftar konfirmasi KBLI dari tabel database konfirmasi_kbli. Pilih Saran 1, Saran 2, Saran 3, atau isi kode KBLI lainnya.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="outline" onClick={downloadKonfirmasiTemplate}>
-            <Download style={{ width: 15, height: 15 }} /> Template CSV
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              setImportError('')
-              setImportRows([])
-              setImportFileName('')
-              setImportHeaders([])
-              setImportOpen(true)
-            }}
-          >
-            <Upload style={{ width: 15, height: 15 }} /> Import CSV
-          </button>
+          {isAdmin && (
+            <>
+              <button className="outline" onClick={downloadKonfirmasiTemplate}>
+                <Download style={{ width: 15, height: 15 }} /> Template CSV
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setImportError('')
+                  setImportRows([])
+                  setImportFileName('')
+                  setImportHeaders([])
+                  setImportOpen(true)
+                }}
+              >
+                <Upload style={{ width: 15, height: 15 }} /> Import CSV
+              </button>
+            </>
+          )}
           <button className="outline" onClick={() => loadData(true)} disabled={loading}>
             <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
           </button>
