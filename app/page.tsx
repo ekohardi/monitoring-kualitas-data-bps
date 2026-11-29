@@ -3306,6 +3306,8 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('Semua')
+  const [userNameFilter, setUserNameFilter] = useState('Semua')
+  const [userNames, setUserNames] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
@@ -3342,7 +3344,8 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
     if (showSpinner) setLoading(true)
     try {
       const statusParam = statusFilter === 'Semua' ? '' : statusFilter
-      const url = `/api/konfirmasi-kbli?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&status=${encodeURIComponent(statusParam)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
+      const userParam = userNameFilter === 'Semua' ? '' : userNameFilter
+      const url = `/api/konfirmasi-kbli?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&status=${encodeURIComponent(statusParam)}&userName=${encodeURIComponent(userParam)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
@@ -3353,12 +3356,15 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
       setSudahCount(typeof json.sudahCount === 'number' ? json.sudahCount : 0)
       setBelumCount(typeof json.belumCount === 'number' ? json.belumCount : 0)
       setTotalPages(typeof json.totalPages === 'number' ? json.totalPages : 1)
+      if (Array.isArray(json.userNames)) {
+        setUserNames(json.userNames)
+      }
     } catch (err) {
       console.error('Failed to load konfirmasi_kbli:', err)
     } finally {
       if (showSpinner) setLoading(false)
     }
-  }, [page, pageSize, debouncedQuery, statusFilter, loginUser, loginName, loginRole])
+  }, [page, pageSize, debouncedQuery, statusFilter, userNameFilter, loginUser, loginName, loginRole])
 
   useEffect(() => {
     loadData(true)
@@ -3660,6 +3666,20 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
             <option value="Belum Diverifikasi">Belum Diverifikasi</option>
             <option value="Sudah Diverifikasi">Sudah Diverifikasi</option>
           </select>
+          {(isAdmin || userNames.length > 0) && (
+            <select
+              value={userNameFilter}
+              onChange={e => {
+                setUserNameFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="Semua">Semua User</option>
+              {userNames.map(uname => (
+                <option key={uname} value={uname}>{uname}</option>
+              ))}
+            </select>
+          )}
           <select
             value={pageSize}
             onChange={e => {

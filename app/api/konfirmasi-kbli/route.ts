@@ -99,6 +99,7 @@ export async function GET(request: Request) {
   const pageSize = isNaN(pageSizeParam) || pageSizeParam < 1 ? 20 : Math.min(pageSizeParam, 200)
   const search = (searchParams.get('query') || searchParams.get('search') || '').trim()
   const statusParam = (searchParams.get('status') || '').trim()
+  const userNameParam = (searchParams.get('userName') || searchParams.get('user_name') || '').trim()
   const offset = (page - 1) * pageSize
 
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
@@ -168,6 +169,11 @@ export async function GET(request: Request) {
         }
       }
 
+      if (userNameParam && userNameParam.toLowerCase() !== 'semua' && userNameParam.toLowerCase() !== 'semua user') {
+        params.push(userNameParam)
+        whereConditions.push(`LOWER(TRIM(COALESCE(user_name, ''))) = LOWER(TRIM($${params.length}))`)
+      }
+
       const baseWhereClause = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : ''
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
 
@@ -181,6 +187,12 @@ export async function GET(request: Request) {
           ) AS sudah_count
         FROM konfirmasi_kbli
         ${baseWhereClause}
+      `
+      const userNamesSql = `
+        SELECT DISTINCT TRIM(user_name) AS uname
+        FROM konfirmasi_kbli
+        ${baseWhereClause ? `${baseWhereClause} AND` : 'WHERE'} user_name IS NOT NULL AND TRIM(user_name) != '' AND TRIM(user_name) != '-'
+        ORDER BY uname ASC
       `
       const dataSql = `
         SELECT
@@ -197,9 +209,10 @@ export async function GET(request: Request) {
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}
       `
 
-      const [countRes, statsRes, dataRes] = await Promise.all([
+      const [countRes, statsRes, userNamesRes, dataRes] = await Promise.all([
         pool.query(countSql, params).catch(() => ({ rows: [{ total: '0' }] })),
         pool.query(statsSql, baseParams).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
+        pool.query(userNamesSql, baseParams).catch(() => ({ rows: [] })),
         pool.query(dataSql, [...params, pageSize, offset]).catch(() => ({ rows: [] })),
       ])
 
@@ -208,6 +221,7 @@ export async function GET(request: Request) {
       const sudahCount = parseInt(statsRes.rows[0]?.sudah_count || '0', 10)
       const belumCount = Math.max(0, totalAll - sudahCount)
       const totalPages = Math.max(1, Math.ceil(total / pageSize))
+      const userNames = userNamesRes.rows.map((r: any) => r.uname).filter(Boolean)
       const records = dataRes.rows.map((r, i) => mapRow(r, offset + i))
 
       return NextResponse.json({
@@ -219,6 +233,7 @@ export async function GET(request: Request) {
         page,
         pageSize,
         totalPages,
+        userNames,
         isAdmin,
         scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
       }, { headers })
@@ -266,12 +281,17 @@ export async function GET(request: Request) {
       filtered = filtered.filter(i => !i.isConfirmed)
     }
   }
+  if (userNameParam && userNameParam.toLowerCase() !== 'semua' && userNameParam.toLowerCase() !== 'semua user') {
+    const uLower = userNameParam.toLowerCase()
+    filtered = filtered.filter(i => (i.userName || '').trim().toLowerCase() === uLower)
+  }
 
   const total = filtered.length
   const totalAll = scopedMemory.length
   const sudahCount = scopedMemory.filter(i => i.isConfirmed).length
   const belumCount = Math.max(0, totalAll - sudahCount)
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const userNames = Array.from(new Set(scopedMemory.map(i => i.userName).filter(v => v && v !== '-'))).sort()
   const paginated = filtered.slice(offset, offset + pageSize)
 
   return NextResponse.json({
@@ -283,6 +303,7 @@ export async function GET(request: Request) {
     page,
     pageSize,
     totalPages,
+    userNames,
     isAdmin,
     scopedUser: isAdmin ? null : (resolvedName || resolvedUsername || null),
   }, { headers })
