@@ -28,8 +28,56 @@ export const auth = betterAuth({
   database: pool,
   baseURL: process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.V0_RUNTIME_URL ?? 'http://localhost:3523'),
   emailAndPassword: { enabled: true, autoSignIn: true },
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    },
+  },
   trustedOrigins: origins,
   session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
-  user: { additionalFields: { username: { type: 'string', required: false }, role: { type: 'string', required: false, defaultValue: 'Petugas Lapangan' }, bidang: { type: 'string', required: false, defaultValue: 'Distribusi' } } },
+  user: {
+    additionalFields: {
+      username: { type: 'string', required: false },
+      role: { type: 'string', required: false, defaultValue: 'Petugas Lapangan' },
+      bidang: { type: 'string', required: false, defaultValue: 'Distribusi' },
+      accountStatus: { type: 'string', required: false, defaultValue: 'Aktif', fieldName: 'account_status' },
+    },
+  },
+  databaseHooks: {
+    account: {
+      create: {
+        after: async (acc) => {
+          if (acc.providerId === 'google' && acc.userId) {
+            try {
+              await pool.query(`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'Aktif'`)
+              const res = await pool.query(
+                `SELECT id, email, username, role, "createdAt" FROM "user" WHERE id = $1 LIMIT 1`,
+                [acc.userId]
+              )
+              const u = res.rows[0]
+              if (u) {
+                const ageMs = Date.now() - new Date(u.createdAt).getTime()
+                const isNewUser = !isNaN(ageMs) && ageMs < 120000
+                const isAdmin = String(u.role || '').toLowerCase().includes('admin')
+                const fallbackUsername = u.email ? String(u.email).split('@')[0].toLowerCase() : null
+                if (!u.username && fallbackUsername) {
+                  await pool.query(
+                    `UPDATE "user" SET username = $1 WHERE id = $2 AND (username IS NULL OR username = '')`,
+                    [fallbackUsername, u.id]
+                  ).catch(() => null)
+                }
+                if (isNewUser && !isAdmin) {
+                  await pool.query(`UPDATE "user" SET account_status = 'Pending' WHERE id = $1`, [u.id])
+                }
+              }
+            } catch (err) {
+              console.error('Google account hook error:', err)
+            }
+          }
+        },
+      },
+    },
+  },
   ...(isV0 ? { advanced: { defaultCookieAttributes: { sameSite: 'none' as const, secure: true } } } : {}),
 })

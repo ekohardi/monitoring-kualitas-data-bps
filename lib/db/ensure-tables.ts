@@ -467,6 +467,8 @@ export async function ensureTables() {
       CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_assignment_id ON konfirmasi_kbli (assignment_id);
       CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_wilayah ON konfirmasi_kbli (kode_provinsi, kode_kab_kota);
       CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_status ON konfirmasi_kbli (status_verifikasi);
+
+      ALTER TABLE "user" ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'Aktif';
     `)
 
     try {

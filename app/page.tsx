@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_konfirmasi_kbli' | 'progress_check' | 'users' | 'version_log'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_konfirmasi_kbli' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
 
 const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
 const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
@@ -62,6 +62,25 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
     }
   }
 
+  async function loginWithGoogle() {
+    setError('')
+    setLoading(true)
+    try {
+      const res = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: '/',
+      })
+      if (res?.error) {
+        setError(res.error.message || 'Gagal masuk dengan Google SSO.')
+        setLoading(false)
+      }
+    } catch (err) {
+      console.error('Google SSO error:', err)
+      setError('Gagal menghubungkan ke Google SSO. Pastikan konfigurasi OAuth tersedia.')
+      setLoading(false)
+    }
+  }
+
   return (
     <main className="login-shell">
       <div className="login-art">
@@ -102,6 +121,26 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
           {error && <p className="error-text">{error}</p>}
           <button type="submit" className="primary full" disabled={loading}>
             {loading ? 'Memproses...' : <>Masuk <span>→</span></>}
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0' }}>
+            <div style={{ flex: 1, height: 1, background: '#e2e8f0' }} />
+            <span style={{ fontSize: 12, color: '#64748b' }}>atau</span>
+            <div style={{ flex: 1, height: 1, background: '#e2e8f0' }} />
+          </div>
+          <button
+            type="button"
+            className="outline full"
+            disabled={loading}
+            onClick={loginWithGoogle}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, fontWeight: 600 }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+            Masuk dengan Google (SSO)
           </button>
         </form>
       </div>
@@ -146,6 +185,7 @@ function App() {
     const username = rawUsername || fallbackUsername
     const name = rawName || username
     const role = (sessionData?.user as any)?.role || (localUser as any)?.role || 'Administrator'
+    const accountStatus = (sessionData?.user as any)?.accountStatus || (localUser as any)?.accountStatus || 'Aktif'
     const initials = (name || username || 'U')
       .split(' ')
       .filter(Boolean)
@@ -160,6 +200,7 @@ function App() {
       username,
       name,
       role,
+      accountStatus,
       initials,
     }
   }, [sessionData?.user, localUser])
@@ -207,12 +248,64 @@ function App() {
     )
   }
 
+  const userAccountStatus = String((currentUser as any)?.accountStatus || 'Aktif')
+  if (userAccountStatus !== 'Aktif') {
+    const isRejected = userAccountStatus === 'Ditolak' || userAccountStatus === 'Nonaktif'
+    return (
+      <main className="login-shell" style={{ gridTemplateColumns: '1fr', placeItems: 'center', padding: 24 }}>
+        <div className="panel" style={{ maxWidth: 480, width: '100%', padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img src="/icon.svg" alt="Logo BPS" style={{ width: 40, height: 40 }} />
+            <div>
+              <p className="eyebrow blue" style={{ margin: 0 }}>VERIFIKASI AKUN SSO</p>
+              <h2 style={{ margin: '2px 0 0', fontSize: 22 }}>
+                {isRejected ? 'Akses Akun Belum Diaktifkan' : 'Menunggu Aktivasi Admin'}
+              </h2>
+            </div>
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 10, background: isRejected ? '#fef2f2' : '#fffbeb', border: isRejected ? '1px solid #fecaca' : '1px solid #fde68a', fontSize: 13, color: isRejected ? '#991b1b' : '#92400e', lineHeight: 1.55 }}>
+            {isRejected
+              ? `Status akun Anda saat ini adalah "${userAccountStatus}". Hubungi Administrator BPS Kabupaten Tuban untuk mengaktifkan kembali akun Anda.`
+              : 'Login dengan Google SSO berhasil! Namun akun Anda masih berstatus Pending dan memerlukan aktivasi oleh Administrator sebelum dapat mengakses menu monitoring.'}
+          </div>
+
+          <div style={{ padding: '12px 14px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div><strong>Nama:</strong> {currentUser?.name || '-'}</div>
+            <div><strong>Email:</strong> {currentUser?.email || '-'}</div>
+            <div><strong>Username:</strong> @{currentUser?.username || '-'}</div>
+            <div>
+              <strong>Status:</strong>{' '}
+              <span className={isRejected ? 'badge inactive' : 'badge pending'}>{userAccountStatus}</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              className="primary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                if (typeof window !== 'undefined') window.location.reload()
+              }}
+            >
+              <RotateCw style={{ width: 15, height: 15 }} /> Periksa Status Aktivasi
+            </button>
+            <button className="outline" onClick={handleLogout}>
+              <LogOut style={{ width: 15, height: 15 }} /> Keluar
+            </button>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
   const isCurrentAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
   const nav: Array<{ id: Tab; label: string; icon: any }> = [
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
     { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
     ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI', icon: BarChart3 }] : []),
+    ...(isCurrentAdmin ? [{ id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck }] : []),
     { id: 'progress_check', label: 'Progress Check', icon: BarChart3 },
     { id: 'users', label: 'Manajemen Pengguna', icon: Users },
     { id: 'version_log', label: 'Version Log', icon: History }
@@ -344,6 +437,8 @@ function App() {
             <KonfirmasiKbliPage currentUser={currentUser} />
           ) : tab === 'progress_konfirmasi_kbli' && isCurrentAdmin ? (
             <ProgressKonfirmasiKbliPage currentUser={currentUser} />
+          ) : tab === 'aktivasi_akun' && isCurrentAdmin ? (
+            <AktivasiAkunPage currentUser={currentUser} />
           ) : tab === 'version_log' ? (
             <VersionLogPage />
           ) : tab === 'progress_check' ? (
@@ -4431,6 +4526,304 @@ function ProgressKonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
             )}
           </table>
         </div>
+      </section>
+    </>
+  )
+}
+
+type ActivationUserRow = {
+  id: string
+  name: string
+  email: string
+  username: string
+  role: string
+  bidang: string
+  accountStatus: string
+  image: string
+  providerId: string
+  createdAt: string
+}
+
+function AktivasiAkunPage({ currentUser }: { currentUser: any }) {
+  const [users, setUsers] = useState<ActivationUserRow[]>([])
+  const [counts, setCounts] = useState({ pendingCount: 0, activeCount: 0, rejectedCount: 0 })
+  const [loading, setLoading] = useState(true)
+  const [filterStatus, setFilterStatus] = useState('Semua')
+  const [search, setSearch] = useState('')
+  const [savingId, setSavingId] = useState<string | null>(null)
+  const [edits, setEdits] = useState<Record<string, { role: string; bidang: string; username: string }>>({})
+  const [toast, setToast] = useState('')
+  const [error, setError] = useState('')
+
+  const loginRole = String(currentUser?.role || '')
+
+  const loadActivations = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch(
+        `/api/users/activation?loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      )
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(json?.error || 'Gagal memuat daftar aktivasi akun.')
+        return
+      }
+      const list: ActivationUserRow[] = Array.isArray(json?.data) ? json.data : []
+      setUsers(list)
+      setCounts({
+        pendingCount: json?.pendingCount || 0,
+        activeCount: json?.activeCount || 0,
+        rejectedCount: json?.rejectedCount || 0,
+      })
+    } catch (err) {
+      console.error('Failed to load activation list:', err)
+      setError('Terjadi kesalahan saat memuat daftar aktivasi akun.')
+    } finally {
+      setLoading(false)
+    }
+  }, [loginRole])
+
+  useEffect(() => {
+    loadActivations()
+  }, [loadActivations])
+
+  function getEdit(u: ActivationUserRow) {
+    return edits[u.id] || { role: u.role, bidang: u.bidang, username: u.username }
+  }
+
+  async function handleAction(u: ActivationUserRow, action: 'approve' | 'reject' | 'deactivate') {
+    setSavingId(u.id)
+    setError('')
+    try {
+      const draft = getEdit(u)
+      const res = await fetch('/api/users/activation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: u.id,
+          action,
+          role: draft.role,
+          bidang: draft.bidang,
+          username: draft.username,
+          loginRole,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        window.alert(json?.error || 'Gagal memperbarui status aktivasi.')
+        return
+      }
+      setToast(
+        action === 'approve'
+          ? `Akun ${u.name || u.email} berhasil diaktifkan`
+          : action === 'reject'
+          ? `Akun ${u.name || u.email} ditolak`
+          : `Akun ${u.name || u.email} dinonaktifkan`
+      )
+      setTimeout(() => setToast(''), 3000)
+      await loadActivations()
+    } catch (err) {
+      console.error('Activation action error:', err)
+      window.alert('Terjadi kesalahan saat memproses aktivasi.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return users.filter(u => {
+      if (filterStatus !== 'Semua' && u.accountStatus !== filterStatus) return false
+      if (!q) return true
+      return [u.name, u.email, u.username, u.role, u.bidang, u.providerId].some(v =>
+        (v || '').toLowerCase().includes(q)
+      )
+    })
+  }, [users, filterStatus, search])
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">KEAMANAN & AKSES</p>
+          <h1>Konfirmasi Aktivasi Akun</h1>
+          <p className="muted">Kelola permintaan aktivasi login SSO Google dan status aktif akun pengguna.</p>
+        </div>
+        <button className="outline" onClick={loadActivations} disabled={loading}>
+          <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+        </button>
+      </div>
+
+      {toast && (
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 style={{ width: 16, height: 16 }} /> {toast}
+        </div>
+      )}
+
+      {error && (
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Menunggu Aktivasi</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{counts.pendingCount}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Akun Aktif</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>{counts.activeCount}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Ditolak / Nonaktif</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#64748b', marginTop: 4 }}>{counts.rejectedCount}</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div className="search-box" style={{ flex: '1 1 260px' }}>
+            <Search />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Cari nama, email, username, atau provider..."
+            />
+          </div>
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+            <option value="Semua">Semua Status</option>
+            <option value="Pending">Menunggu Aktivasi (Pending)</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Ditolak">Ditolak</option>
+            <option value="Nonaktif">Nonaktif</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <div style={{ padding: 36, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Memuat daftar aktivasi akun...
+          </div>
+        ) : visible.length === 0 ? (
+          <div style={{ padding: 36, textAlign: 'center', color: '#64748b', fontSize: 14 }}>
+            Tidak ada akun yang sesuai filter.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px' }}>
+            {visible.map(u => {
+              const draft = getEdit(u)
+              const isSaving = savingId === u.id
+              const isPending = u.accountStatus === 'Pending'
+              const isAktif = u.accountStatus === 'Aktif'
+              return (
+                <div
+                  key={u.id}
+                  style={{
+                    border: isPending ? '1px solid #fcd34d' : '1px solid #e2e8f0',
+                    background: isPending ? '#fffdf5' : '#ffffff',
+                    borderRadius: 12,
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 15, color: '#0f172a' }}>{u.name || u.email}</strong>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: u.providerId === 'google' ? '#eff6ff' : '#f1f5f9',
+                            color: u.providerId === 'google' ? '#1d4ed8' : '#475569',
+                          }}
+                        >
+                          {u.providerId === 'google' ? 'Google SSO' : 'Email / Password'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 13, color: '#475569' }}>
+                        {u.email} • Terdaftar: {u.createdAt}
+                      </div>
+                    </div>
+                    <span className={isAktif ? 'badge done' : isPending ? 'badge pending' : 'badge inactive'}>
+                      {isPending ? 'Menunggu Aktivasi' : u.accountStatus}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      value={draft.username}
+                      onChange={e => setEdits(prev => ({ ...prev, [u.id]: { ...draft, username: e.target.value } }))}
+                      placeholder="Username"
+                      style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, minWidth: 160 }}
+                    />
+                    <select
+                      value={draft.role}
+                      onChange={e => setEdits(prev => ({ ...prev, [u.id]: { ...draft, role: e.target.value } }))}
+                      style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                    >
+                      <option value="Petugas Lapangan">Petugas Lapangan</option>
+                      <option value="Petugas Kualitas">Petugas Kualitas</option>
+                      <option value="Reviewer">Reviewer</option>
+                      <option value="Administrator">Administrator</option>
+                    </select>
+                    <select
+                      value={draft.bidang}
+                      onChange={e => setEdits(prev => ({ ...prev, [u.id]: { ...draft, bidang: e.target.value } }))}
+                      style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                    >
+                      <option value="Distribusi">Distribusi</option>
+                      <option value="Produksi">Produksi</option>
+                      <option value="Sosial">Sosial</option>
+                      <option value="Nerwilis">Nerwilis</option>
+                      <option value="PLS">PLS</option>
+                      <option value="Umum">Umum</option>
+                    </select>
+
+                    <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
+                      {(!isAktif || isPending) && (
+                        <button
+                          className="primary"
+                          disabled={isSaving}
+                          onClick={() => handleAction(u, 'approve')}
+                        >
+                          <UserRoundCheck style={{ width: 15, height: 15 }} /> {isSaving ? 'Memproses...' : 'Aktifkan'}
+                        </button>
+                      )}
+                      {isPending && (
+                        <button
+                          className="outline"
+                          disabled={isSaving}
+                          onClick={() => handleAction(u, 'reject')}
+                          style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                        >
+                          <UserRoundX style={{ width: 15, height: 15 }} /> Tolak
+                        </button>
+                      )}
+                      {isAktif && u.id !== currentUser?.id && (
+                        <button
+                          className="outline"
+                          disabled={isSaving}
+                          onClick={() => handleAction(u, 'deactivate')}
+                          style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                        >
+                          <UserRoundX style={{ width: 15, height: 15 }} /> Nonaktifkan
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </section>
     </>
   )
