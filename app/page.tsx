@@ -5,15 +5,15 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_check' | 'users' | 'version_log'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_konfirmasi_kbli' | 'progress_check' | 'users' | 'version_log'
 
-const negativeColumns = ['level_2_full_code','level_6_full_code','assignment_id','nama_principal','kategori','kbli_akhir','tahun_operasi','catatan','r27a_omzet','r26c_biaya_pembelian','r26b_biaya_produksi','r26d_biaya_operasional','nilai_tambah','link_fasih','source_file','source_folder']
-const kbliColumns = ['level_3_full_code','level_3_name','level_4_full_code','level_4_name','level_6_full_code','level_6_name','assignment_status_alias','nama_di_prelist','nama_usaha','kategori','kategori_2025','kbli_akhir','keg_utama','index1','link_fasih']
+const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
+const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
 
 const sampleNegative = [
-  ['52','5260101001','TBN-00124','Warung Sumber Rejeki','Perdagangan','47111','2024','Omzet belum terisi','0','0','0','0','0','Lihat','ntb_2025.csv','Tuban/01'],
-  ['52','5260101002','TBN-00125','Bengkel Maju Jaya','Jasa','45201','2023','Perlu konfirmasi biaya','12000000','4500000','1800000','2100000','3600000','Lihat','ntb_2025.csv','Tuban/01'],
-  ['52','5260101003','TBN-00126','Toko Berkah','Perdagangan','47112','2024','Data lengkap','8600000','2100000','900000','1100000','4400000','Lihat','ntb_2025.csv','Tuban/02'],
+  ['52', '5260101001', 'TBN-00124', 'Warung Sumber Rejeki', 'Perdagangan', '47111', '2024', 'Omzet belum terisi', '0', '0', '0', '0', '0', 'Lihat', 'ntb_2025.csv', 'Tuban/01'],
+  ['52', '5260101002', 'TBN-00125', 'Bengkel Maju Jaya', 'Jasa', '45201', '2023', 'Perlu konfirmasi biaya', '12000000', '4500000', '1800000', '2100000', '3600000', 'Lihat', 'ntb_2025.csv', 'Tuban/01'],
+  ['52', '5260101003', 'TBN-00126', 'Toko Berkah', 'Perdagangan', '47112', '2024', 'Data lengkap', '8600000', '2100000', '900000', '1100000', '4400000', 'Lihat', 'ntb_2025.csv', 'Tuban/02'],
 ]
 
 function Login({ onLogin }: { onLogin: (user: any) => void }) {
@@ -116,7 +116,7 @@ function App() {
       try {
         const saved = localStorage.getItem('bps_user')
         if (saved) return JSON.parse(saved)
-      } catch {}
+      } catch { }
     }
     return null
   })
@@ -125,14 +125,14 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<'Semua'|'Belum dicek'|'Selesai'>('Semua')
+  const [status, setStatus] = useState<'Semua' | 'Belum dicek' | 'Selesai'>('Semua')
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('bps_user')
         if (saved && !localUser) setLocalUser(JSON.parse(saved))
-      } catch {}
+      } catch { }
     }
   }, [localUser])
 
@@ -178,7 +178,7 @@ function App() {
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('bps_user')
-      } catch {}
+      } catch { }
     }
   }
 
@@ -189,7 +189,7 @@ function App() {
     return () => window.removeEventListener('click', handleClickOutside)
   }, [profileOpen])
 
-  const rows = useMemo(()=>tab === 'kbli' ? [] : sampleNegative, [tab])
+  const rows = useMemo(() => tab === 'kbli' ? [] : sampleNegative, [tab])
 
   if (!isLoggedIn) {
     return (
@@ -200,41 +200,43 @@ function App() {
           if (typeof window !== 'undefined' && user) {
             try {
               localStorage.setItem('bps_user', JSON.stringify(user))
-            } catch {}
+            } catch { }
           }
         }}
       />
     )
   }
 
-  const nav = [
+  const isCurrentAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
+  const nav: Array<{ id: Tab; label: string; icon: any }> = [
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
     { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
+    ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI', icon: BarChart3 }] : []),
     { id: 'progress_check', label: 'Progress Check', icon: BarChart3 },
     { id: 'users', label: 'Manajemen Pengguna', icon: Users },
     { id: 'version_log', label: 'Version Log', icon: History }
-  ] as const
+  ]
   const tableCols = (tab === 'kbli' || tab === 'kbli_check') ? kbliColumns : negativeColumns
 
   return (
     <div className="app-shell">
-      {mobileOpen && <div className="sidebar-backdrop" onClick={()=>setMobileOpen(false)} aria-label="Tutup menu navigasi" />}
-      <aside className={mobileOpen?'sidebar open':'sidebar'}>
+      {mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} aria-label="Tutup menu navigasi" />}
+      <aside className={mobileOpen ? 'sidebar open' : 'sidebar'}>
         <div className="side-brand">
           <img src="/icon.svg" alt="Logo BPS" style={{ width: 34, height: 34, flexShrink: 0 }} />
           <div><strong>Kualitas Data</strong><span>Kabupaten Tuban</span></div>
-          <button className="close-nav" onClick={()=>setMobileOpen(false)} aria-label="Tutup navigasi"><X /></button>
+          <button className="close-nav" onClick={() => setMobileOpen(false)} aria-label="Tutup navigasi"><X /></button>
         </div>
         <div className="side-section">MENU UTAMA</div>
         <nav>
-          {nav.map(item=>{
-            const Icon=item.icon;
+          {nav.map(item => {
+            const Icon = item.icon;
             return (
               <button
                 key={item.id}
-                className={tab===item.id?'nav-item active':'nav-item'}
-                onClick={()=>{setTab(item.id);setMobileOpen(false)}}
+                className={tab === item.id ? 'nav-item active' : 'nav-item'}
+                onClick={() => { setTab(item.id); setMobileOpen(false) }}
               >
                 <Icon />{item.label}
               </button>
@@ -248,8 +250,8 @@ function App() {
       </aside>
       <div className="main-area">
         <header>
-          <button className="menu-btn" onClick={()=>setMobileOpen(true)} title="Buka menu navigasi" aria-label="Buka menu navigasi"><Menu /></button>
-          <div className="crumb">Monitoring <span>/</span> <strong>{nav.find(n=>n.id===tab)?.label}</strong></div>
+          <button className="menu-btn" onClick={() => setMobileOpen(true)} title="Buka menu navigasi" aria-label="Buka menu navigasi"><Menu /></button>
+          <div className="crumb">Monitoring <span>/</span> <strong>{nav.find(n => n.id === tab)?.label}</strong></div>
           <div className="header-actions">
             <button className="icon-button" aria-label="Pencarian"><Search /></button>
             <div className="profile-wrapper" style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
@@ -340,6 +342,8 @@ function App() {
             <Dashboard setTab={setTab} />
           ) : tab === 'konfirmasi_kbli' ? (
             <KonfirmasiKbliPage currentUser={currentUser} />
+          ) : tab === 'progress_konfirmasi_kbli' && isCurrentAdmin ? (
+            <ProgressKonfirmasiKbliPage currentUser={currentUser} />
           ) : tab === 'version_log' ? (
             <VersionLogPage />
           ) : tab === 'progress_check' ? (
@@ -890,21 +894,21 @@ function CrossTableDetail({
   )
 }
 
-function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser}:{tab:Tab,query:string,setQuery:(s:string)=>void,status:string,setStatus:(s:any)=>void,columns:string[],rows:string[][],currentUser?:any}) {
+function TablePage({ tab, query, setQuery, status, setStatus, columns, rows, currentUser }: { tab: Tab, query: string, setQuery: (s: string) => void, status: string, setStatus: (s: any) => void, columns: string[], rows: string[][], currentUser?: any }) {
   const [checks, setChecks] = useState<Record<string, CheckState>>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('monitoring_checks')
       if (saved) {
-        try { return JSON.parse(saved) } catch {}
+        try { return JSON.parse(saved) } catch { }
       }
     }
     return combinedChecks
   })
   const isLiveTab = tab === 'kbli' || tab === 'kbli_check'
-  const [expandedRow, setExpandedRow] = useState<string|null>(null)
+  const [expandedRow, setExpandedRow] = useState<string | null>(null)
   const [crossData, setCrossData] = useState<CrossCheckRecord[]>([])
   const [loading, setLoading] = useState(isLiveTab)
-  const [editItem, setEditItem] = useState<CrossCheckRecord|null>(null)
+  const [editItem, setEditItem] = useState<CrossCheckRecord | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
   const [formLoading, setFormLoading] = useState(false)
   const [selectedKategori, setSelectedKategori] = useState('Semua Kategori')
@@ -948,10 +952,10 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
   const title = tab === 'stage3'
     ? 'Pembagian Stage 3'
     : tab === 'negative'
-    ? 'Checklist Data NTB Negatif'
-    : tab === 'kbli_check'
-    ? 'KBLI Check'
-    : 'Check Data'
+      ? 'Checklist Data NTB Negatif'
+      : tab === 'kbli_check'
+        ? 'KBLI Check'
+        : 'Check Data'
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -1028,7 +1032,7 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
     if (showLoading) setLoading(true)
 
     if (fetchControllerRef.current) {
-      try { fetchControllerRef.current.abort() } catch {}
+      try { fetchControllerRef.current.abort() } catch { }
     }
     const controller = new AbortController()
     fetchControllerRef.current = controller
@@ -1128,7 +1132,7 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
       clearInterval(interval)
       window.removeEventListener('focus', onFocus)
       if (fetchControllerRef.current) {
-        try { fetchControllerRef.current.abort() } catch {}
+        try { fetchControllerRef.current.abort() } catch { }
       }
     }
   }, [fetchData, isLiveTab])
@@ -1197,7 +1201,7 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
     }
   }
 
-  const isComplete = (id:string) => {
+  const isComplete = (id: string) => {
     const c = checks[id]
     if (!c) return false
     if (tab === 'kbli_check') {
@@ -1740,8 +1744,8 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
             {tab === 'kbli_check'
               ? 'Pengecekan data KBLI BPS Kabupaten Tuban langsung dari tabel kbli_checks (sinkronisasi database real-time).'
               : tab === 'kbli'
-              ? 'Pengecekan cross table hasil penggabungan kbli_checks dan negative_ntb_checks dari database PostgreSQL.'
-              : 'Satu tampilan pengecekan berdasarkan assignment_id.'}
+                ? 'Pengecekan cross table hasil penggabungan kbli_checks dan negative_ntb_checks dari database PostgreSQL.'
+                : 'Satu tampilan pengecekan berdasarkan assignment_id.'}
           </p>
         </div>
         <button className="primary" onClick={() => setShowAddModal(true)}>
@@ -1880,11 +1884,11 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
                 {tab === 'kbli_check' && <th>Kecamatan</th>}
                 {tab === 'kbli_check' && <th>Keterangan</th>}
                 <th>Link Fasih</th>
-                <th>Pengecekan 1<br/><small>KBLI</small></th>
+                <th>Pengecekan 1<br /><small>KBLI</small></th>
                 {tab !== 'kbli_check' && (
                   <>
-                    <th>Pengecekan 2<br/><small>NTB negatif</small></th>
-                    <th>Pengecekan 3<br/><small>Kewajaran</small></th>
+                    <th>Pengecekan 2<br /><small>NTB negatif</small></th>
+                    <th>Pengecekan 3<br /><small>Kewajaran</small></th>
                   </>
                 )}
                 <th>Dicek oleh</th>
@@ -2024,11 +2028,10 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
                           <td>{check.checkedBy || '-'}</td>
                           <td>{check.checkedAt || '-'}</td>
                           <td>
-                            <span className={`status-badge ${
-                              rowStatus.toLowerCase().includes('selesai') ? 'selesai' :
+                            <span className={`status-badge ${rowStatus.toLowerCase().includes('selesai') ? 'selesai' :
                               rowStatus.toLowerCase().includes('sedang') ? 'sedang' :
-                              rowStatus.toLowerCase().includes('perlu') ? 'konfirmasi' : 'belum'
-                            }`}>
+                                rowStatus.toLowerCase().includes('perlu') ? 'konfirmasi' : 'belum'
+                              }`}>
                               {rowStatus}
                             </span>
                           </td>
@@ -2439,8 +2442,8 @@ function TablePage({tab,query,setQuery,status,setStatus,columns,rows,currentUser
                         {importProgress.isFinished
                           ? 'Import Data Selesai & Berhasil!'
                           : importProgress.error
-                          ? 'Proses Upload Terhenti'
-                          : `Menyimpan Data ke Tabel ${tab === 'kbli_check' ? 'kbli_checks' : 'Database'}...`}
+                            ? 'Proses Upload Terhenti'
+                            : `Menyimpan Data ke Tabel ${tab === 'kbli_check' ? 'kbli_checks' : 'Database'}...`}
                       </strong>
                     </div>
                     <span className={`upload-progress-pill ${importProgress.isFinished ? 'success' : importProgress.error ? 'error' : 'running'}`}>
@@ -3091,18 +3094,18 @@ function ProgressCheckPage({
   )
 }
 
-function UsersPage(){
+function UsersPage() {
   type UserObj = { id: string; initials: string; name: string; email: string; username?: string; role: string; status: string; bidang: string }
-  const [users,setUsers]=useState<UserObj[]>([])
-  const [query,setQuery]=useState(''); const [role,setRole]=useState('Semua peran'); const [modal,setModal]=useState(false); const [editing,setEditing]=useState<number|null>(null); const [menu,setMenu]=useState<number|null>(null)
-  const [form,setForm]=useState({name:'',email:'',username:'',password:'',bidang:'Distribusi',role:'Petugas Lapangan',status:'Aktif'})
-  useEffect(()=>{
-    fetch('/api/users').then(async response=>{
-      if(!response.ok)throw new Error('Gagal memuat pengguna');
-      const data=await response.json();
-      setUsers(data.map((u:any)=>({
+  const [users, setUsers] = useState<UserObj[]>([])
+  const [query, setQuery] = useState(''); const [role, setRole] = useState('Semua peran'); const [modal, setModal] = useState(false); const [editing, setEditing] = useState<number | null>(null); const [menu, setMenu] = useState<number | null>(null)
+  const [form, setForm] = useState({ name: '', email: '', username: '', password: '', bidang: 'Distribusi', role: 'Petugas Lapangan', status: 'Aktif' })
+  useEffect(() => {
+    fetch('/api/users').then(async response => {
+      if (!response.ok) throw new Error('Gagal memuat pengguna');
+      const data = await response.json();
+      setUsers(data.map((u: any) => ({
         id: u.id,
-        initials: (u.name || u.username || 'U').slice(0,2).toUpperCase(),
+        initials: (u.name || u.username || 'U').slice(0, 2).toUpperCase(),
         name: u.name,
         email: u.email,
         username: u.username || u.email.split('@')[0],
@@ -3110,62 +3113,62 @@ function UsersPage(){
         status: u.status || 'Aktif',
         bidang: u.bidang || 'Distribusi'
       })))
-    }).catch(()=>window.alert('Daftar pengguna gagal dimuat dari database.'))
-  },[])
+    }).catch(() => window.alert('Daftar pengguna gagal dimuat dari database.'))
+  }, [])
 
-  const visible=users.filter(u=>(role==='Semua peran'||u.role===role)&&`${u.name} ${u.email} ${u.username || ''} ${u.initials}`.toLowerCase().includes(query.toLowerCase()))
-  function openForm(index?:number){
-    if(index===undefined){
+  const visible = users.filter(u => (role === 'Semua peran' || u.role === role) && `${u.name} ${u.email} ${u.username || ''} ${u.initials}`.toLowerCase().includes(query.toLowerCase()))
+  function openForm(index?: number) {
+    if (index === undefined) {
       setEditing(null);
-      setForm({name:'',email:'',username:'',password:'',bidang:'Distribusi',role:'Petugas Lapangan',status:'Aktif'})
-    }else{
+      setForm({ name: '', email: '', username: '', password: '', bidang: 'Distribusi', role: 'Petugas Lapangan', status: 'Aktif' })
+    } else {
       setEditing(index);
-      const u=users[index];
+      const u = users[index];
       setForm({
-        name:u.name,
-        email:u.email,
-        username:u.username||'',
-        password:'',
-        role:u.role,
-        status:u.status,
-        bidang:u.bidang||'Distribusi'
+        name: u.name,
+        email: u.email,
+        username: u.username || '',
+        password: '',
+        role: u.role,
+        status: u.status,
+        bidang: u.bidang || 'Distribusi'
       })
     }
     setMenu(null);
     setModal(true)
   }
-  async function save(){
-    if(!form.name.trim()||!form.email.trim()||(editing===null&&!form.password.trim()))return;
+  async function save() {
+    if (!form.name.trim() || !form.email.trim() || (editing === null && !form.password.trim())) return;
     const finalUsername = form.username.trim() || form.email.split('@')[0];
     const payload = { ...form, username: finalUsername };
-    if(editing===null){
-      if(form.password.length<8){window.alert('Password minimal 8 karakter.');return}
-      const response=await fetch('/api/users/create',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(payload)
+    if (editing === null) {
+      if (form.password.length < 8) { window.alert('Password minimal 8 karakter.'); return }
+      const response = await fetch('/api/users/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
       });
-      if(!response.ok){
-        const result=await response.json().catch(()=>null);
-        window.alert(result?.error||'Pengguna gagal disimpan ke database.');
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        window.alert(result?.error || 'Pengguna gagal disimpan ke database.');
         return;
       }
-      const created=await response.json();
-      const initials=form.name.split(' ').map(v=>v[0]).join('').slice(0,2).toUpperCase();
-      setUsers(current=>[...current,{id: created.user?.id||created.id, initials, name: form.name, email: form.email, username: finalUsername, role: form.role, status: form.status, bidang: form.bidang}])
-    }else{
+      const created = await response.json();
+      const initials = form.name.split(' ').map(v => v[0]).join('').slice(0, 2).toUpperCase();
+      setUsers(current => [...current, { id: created.user?.id || created.id, initials, name: form.name, email: form.email, username: finalUsername, role: form.role, status: form.status, bidang: form.bidang }])
+    } else {
       // Add your update logic here if editing API is implemented
     }
     setModal(false)
   }
-  function toggle(index:number){
-    setUsers(users.map((u,i)=>i===index?{...u, status: u.status==='Aktif'?'Nonaktif':'Aktif'}:u));
+  function toggle(index: number) {
+    setUsers(users.map((u, i) => i === index ? { ...u, status: u.status === 'Aktif' ? 'Nonaktif' : 'Aktif' } : u));
     setMenu(null)
   }
-  async function remove(index:number){
-    const response=await fetch('/api/users',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:users[index].id})});
-    if(!response.ok){const result=await response.json().catch(()=>null);window.alert(result?.error||'Pengguna gagal dihapus.');return}
-    setUsers(users.filter((_,i)=>i!==index));
+  async function remove(index: number) {
+    const response = await fetch('/api/users', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: users[index].id }) });
+    if (!response.ok) { const result = await response.json().catch(() => null); window.alert(result?.error || 'Pengguna gagal dihapus.'); return }
+    setUsers(users.filter((_, i) => i !== index));
     setMenu(null)
   }
   return (
@@ -3176,15 +3179,15 @@ function UsersPage(){
           <h1>Manajemen Pengguna</h1>
           <p className="muted">Kelola akses, peran, dan pembagian tugas pengguna.</p>
         </div>
-        <button className="primary" onClick={()=>openForm()}><Plus /> Tambah Pengguna</button>
+        <button className="primary" onClick={() => openForm()}><Plus /> Tambah Pengguna</button>
       </div>
       <section className="panel table-panel">
         <div className="table-toolbar">
           <div className="search-box">
             <Search />
-            <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, username, atau email..." />
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari nama, username, atau email..." />
           </div>
-          <select value={role} onChange={e=>setRole(e.target.value)}>
+          <select value={role} onChange={e => setRole(e.target.value)}>
             <option>Semua peran</option>
             <option>Administrator</option>
             <option>Petugas Kualitas</option>
@@ -3192,7 +3195,7 @@ function UsersPage(){
           </select>
         </div>
         <div className="users-list">
-          {visible.map((x)=>(
+          {visible.map((x) => (
             <div className="user-row" key={x.email}>
               <div className="avatar">{x.initials}</div>
               <div className="user-main">
@@ -3200,43 +3203,43 @@ function UsersPage(){
                 <span>{x.email}{x.username ? ` • @${x.username}` : ''}</span>
               </div>
               <span className="role">{x.role}</span>
-              <span className={x.status==='Aktif'?'badge done':'badge inactive'}>{x.status}</span>
+              <span className={x.status === 'Aktif' ? 'badge done' : 'badge inactive'}>{x.status}</span>
               <div className="user-actions">
-                <button className="more" aria-label={`Aksi ${x.name}`} onClick={()=>setMenu(menu===users.indexOf(x)?null:users.indexOf(x))}>
+                <button className="more" aria-label={`Aksi ${x.name}`} onClick={() => setMenu(menu === users.indexOf(x) ? null : users.indexOf(x))}>
                   <MoreHorizontal />
                 </button>
-                {menu===users.indexOf(x)&&(
+                {menu === users.indexOf(x) && (
                   <div className="user-menu">
-                    <button onClick={()=>openForm(users.indexOf(x))}><Pencil /> Edit pengguna</button>
-                    <button onClick={()=>toggle(users.indexOf(x))}>{x.status==='Aktif'?<UserRoundX />:<UserRoundCheck />} {x.status==='Aktif'?'Nonaktifkan':'Aktifkan'}</button>
-                    <button className="danger" onClick={()=>remove(users.indexOf(x))}><Trash2 /> Hapus pengguna</button>
+                    <button onClick={() => openForm(users.indexOf(x))}><Pencil /> Edit pengguna</button>
+                    <button onClick={() => toggle(users.indexOf(x))}>{x.status === 'Aktif' ? <UserRoundX /> : <UserRoundCheck />} {x.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                    <button className="danger" onClick={() => remove(users.indexOf(x))}><Trash2 /> Hapus pengguna</button>
                   </div>
                 )}
               </div>
             </div>
           ))}
         </div>
-        {visible.length===0&&<p className="empty-users">Pengguna tidak ditemukan.</p>}
+        {visible.length === 0 && <p className="empty-users">Pengguna tidak ditemukan.</p>}
         <div className="table-footer">
           <span>Menampilkan {visible.length} dari {users.length} pengguna</span>
           <span className="muted">Perubahan tersimpan ke daftar pengguna</span>
         </div>
       </section>
-      {modal&&(
-        <div className="modal-backdrop" onClick={()=>setModal(false)}>
-          <div className="user-modal" onClick={e=>e.stopPropagation()}>
+      {modal && (
+        <div className="modal-backdrop" onClick={() => setModal(false)}>
+          <div className="user-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-head">
               <div>
                 <p className="eyebrow blue">AKUN PENGGUNA</p>
-                <h2>{editing===null?'Tambah Pengguna':'Edit Pengguna'}</h2>
+                <h2>{editing === null ? 'Tambah Pengguna' : 'Edit Pengguna'}</h2>
               </div>
-              <button className="close-modal" onClick={()=>setModal(false)}><X /></button>
+              <button className="close-modal" onClick={() => setModal(false)}><X /></button>
             </div>
-            <label>Nama lengkap<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Contoh: Dwi Santoso" /></label>
-            <label>Username<input value={form.username} onChange={e=>setForm({...form,username:e.target.value})} placeholder="Contoh: dwisantoso" /></label>
-            <label>Email<input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="nama@bps.go.id" /></label>
+            <label>Nama lengkap<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Contoh: Dwi Santoso" /></label>
+            <label>Username<input value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="Contoh: dwisantoso" /></label>
+            <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="nama@bps.go.id" /></label>
             <label>Bidang
-              <select value={form.bidang} onChange={e=>setForm({...form,bidang:e.target.value})}>
+              <select value={form.bidang} onChange={e => setForm({ ...form, bidang: e.target.value })}>
                 <option>Distribusi</option>
                 <option>Produksi</option>
                 <option>Sosial</option>
@@ -3245,24 +3248,24 @@ function UsersPage(){
                 <option>Umum</option>
               </select>
             </label>
-            <label>Password<input value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="Minimal 8 karakter" type="password" minLength={8} required={editing===null} /></label>
+            <label>Password<input value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="Minimal 8 karakter" type="password" minLength={8} required={editing === null} /></label>
             <div className="form-grid">
               <label>Peran
-                <select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>
+                <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
                   <option>Administrator</option>
                   <option>Petugas Kualitas</option>
                   <option>Reviewer</option>
                 </select>
               </label>
               <label>Status
-                <select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>
+                <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
                   <option>Aktif</option>
                   <option>Nonaktif</option>
                 </select>
               </label>
             </div>
             <div className="modal-actions">
-              <button className="outline" onClick={()=>setModal(false)}>Batal</button>
+              <button className="outline" onClick={() => setModal(false)}>Batal</button>
               <button className="primary" onClick={save}>Simpan Pengguna</button>
             </div>
           </div>
@@ -3717,10 +3720,10 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
                 code: string
                 desc?: string
               }> = [
-                { key: 'saran_1', label: 'Saran 1', code: item.saran1Genai, desc: item.judulSaran1Genai },
-                { key: 'saran_2', label: 'Saran 2', code: item.saran2Genai },
-                { key: 'saran_3', label: 'Saran 3', code: item.saran3Genai },
-              ]
+                  { key: 'saran_1', label: 'Saran 1', code: item.saran1Genai, desc: item.judulSaran1Genai },
+                  { key: 'saran_2', label: 'Saran 2', code: item.saran2Genai },
+                  { key: 'saran_3', label: 'Saran 3', code: item.saran3Genai },
+                ]
 
               return (
                 <div
@@ -4201,6 +4204,233 @@ function VersionLogPage() {
             ))}
           </div>
         )}
+      </section>
+    </>
+  )
+}
+
+type PegawaiKonfirmasiRow = {
+  key: string
+  userName: string
+  fullName: string
+  role: string
+  bidang: string
+  target: number
+  progress: number
+  sisa: number
+  persentase: number
+}
+
+function ProgressKonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
+  const [rows, setRows] = useState<PegawaiKonfirmasiRow[]>([])
+  const [summary, setSummary] = useState({
+    totalPegawai: 0,
+    totalTarget: 0,
+    totalProgress: 0,
+    totalSisa: 0,
+    totalPersentase: 0,
+  })
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [error, setError] = useState('')
+
+  const loginRole = String(currentUser?.role || '')
+
+  const loadProgress = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch(
+        `/api/konfirmasi-kbli/progress?loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      )
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(json?.error || 'Gagal memuat progress konfirmasi KBLI.')
+        setRows([])
+        return
+      }
+      setRows(Array.isArray(json?.data) ? json.data : [])
+      if (json?.summary) {
+        setSummary(json.summary)
+      }
+    } catch (err) {
+      console.error('Failed to load progress konfirmasi kbli:', err)
+      setError('Terjadi kesalahan saat memuat progress konfirmasi KBLI.')
+    } finally {
+      setLoading(false)
+    }
+  }, [loginRole])
+
+  useEffect(() => {
+    loadProgress()
+  }, [loadProgress])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter(r =>
+      [r.fullName, r.userName, r.role, r.bidang].some(v => (v || '').toLowerCase().includes(q))
+    )
+  }, [rows, search])
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">MONITORING ADMIN</p>
+          <h1>Progress Konfirmasi KBLI</h1>
+          <p className="muted">Rekapitulasi target, progress, sisa, dan persentase konfirmasi KBLI seluruh pegawai.</p>
+        </div>
+        <button className="outline" onClick={loadProgress} disabled={loading}>
+          <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+        </button>
+      </div>
+
+      {error && (
+        <div style={{ marginBottom: 14, padding: '12px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Pegawai</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalPegawai}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Target</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalTarget}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Total Progress</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>{summary.totalProgress}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Total Sisa</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{summary.totalSisa}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#0284c7', fontWeight: 600 }}>Persentase Total</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0284c7', marginTop: 4 }}>{summary.totalPersentase}%</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar">
+          <div className="search-box" style={{ flex: '1 1 280px' }}>
+            <Search />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Cari nama pegawai, username, atau bidang..."
+            />
+          </div>
+        </div>
+
+        <div className="table-scroll" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', width: 56 }}>No</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Pegawai</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Target</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Progress</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Sisa</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', minWidth: 190 }}>Persentase</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Memuat data progress seluruh pegawai...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Tidak ada data pegawai yang ditemukan.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row, idx) => {
+                  const pctColor =
+                    row.persentase >= 100
+                      ? '#059669'
+                      : row.persentase >= 50
+                      ? '#0284c7'
+                      : '#d97706'
+                  return (
+                    <tr key={row.key} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px 14px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{row.fullName}</div>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>
+                          @{row.userName}
+                          {row.bidang && row.bidang !== '-' ? ` • ${row.bidang}` : ''}
+                          {row.role && row.role !== '-' ? ` • ${row.role}` : ''}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>
+                        {row.target}
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>
+                        {row.progress}
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: row.sisa > 0 ? '#d97706' : '#64748b' }}>
+                        {row.sisa}
+                      </td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${Math.min(100, Math.max(0, row.persentase))}%`,
+                                height: '100%',
+                                background: pctColor,
+                                borderRadius: 999,
+                                transition: 'width 0.25s ease',
+                              }}
+                            />
+                          </div>
+                          <span style={{ minWidth: 52, textAlign: 'right', fontWeight: 800, color: pctColor }}>
+                            {row.persentase}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+            {!loading && filtered.length > 0 && (
+              <tfoot>
+                <tr style={{ background: '#f8fafc', borderTop: '2px solid #cbd5e1', fontWeight: 800 }}>
+                  <td colSpan={2} style={{ padding: '12px 14px', color: '#0f172a' }}>
+                    Total ({filtered.length} pegawai)
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#0f172a' }}>
+                    {filtered.reduce((s, r) => s + r.target, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#059669' }}>
+                    {filtered.reduce((s, r) => s + r.progress, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#d97706' }}>
+                    {filtered.reduce((s, r) => s + r.sisa, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#0284c7' }}>
+                    {(() => {
+                      const t = filtered.reduce((s, r) => s + r.target, 0)
+                      const p = filtered.reduce((s, r) => s + r.progress, 0)
+                      return t > 0 ? `${Math.round((p / t) * 1000) / 10}%` : '0%'
+                    })()}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
       </section>
     </>
   )
