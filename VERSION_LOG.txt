@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.7] - 2026-12-01 08:25 WIB | commit: 409e1d1
+- add menu progress konfirmasi kbli (409e1d1)
+
 [1.01.6] - 2026-11-29 08:36 WIB | commit: a9a5c4e
 - fix filtered user_name take from username in table user (a9a5c4e)
 
