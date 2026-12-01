@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.8] - 2026-12-01 13:11 WIB | commit: 52b878d
+- add login sso google (52b878d)
+
 [1.01.7] - 2026-12-01 08:25 WIB | commit: 409e1d1
 - add menu progress konfirmasi kbli (409e1d1)
 
