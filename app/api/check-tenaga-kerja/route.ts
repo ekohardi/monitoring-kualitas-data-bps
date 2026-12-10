@@ -1,0 +1,507 @@
+import { pool } from '@/lib/db'
+import { ensureTables, initialSeedTenagaKerja } from '@/lib/db/ensure-tables'
+import { NextResponse } from 'next/server'
+
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
+function str(val: any): string {
+  if (val === undefined || val === null) return ''
+  return String(val).trim()
+}
+
+function toIntOrNull(val: any): number | null {
+  if (val === undefined || val === null || String(val).trim() === '') return null
+  const n = parseInt(String(val).replace(/[^0-9-]/g, ''), 10)
+  return isNaN(n) ? null : n
+}
+
+function mapRow(row: Record<string, any>, fallbackIdx = 0) {
+  const id = row.id ?? fallbackIdx + 1
+  const tkLaki = toIntOrNull(row.tk_laki) ?? 0
+  const tkPr = toIntOrNull(row.tk_pr) ?? 0
+  const totalTkJkn = toIntOrNull(row.total_tk_jkn) ?? tkLaki + tkPr
+  const tkLakiKonfirm = toIntOrNull(row.tk_laki_konfirm)
+  const tkPrKonfirm = toIntOrNull(row.tk_pr_konfirm)
+  const totalTkKonfirm =
+    toIntOrNull(row.total_tk_konfirm) ??
+    (tkLakiKonfirm !== null || tkPrKonfirm !== null ? (tkLakiKonfirm ?? 0) + (tkPrKonfirm ?? 0) : null)
+
+  const rawStatus = str(row.status)
+  const isConfirmed = Boolean(
+    tkLakiKonfirm !== null ||
+    tkPrKonfirm !== null ||
+    totalTkKonfirm !== null ||
+    rawStatus.toLowerCase().includes('sudah')
+  )
+
+  return {
+    id,
+    assignmentId: str(row.assignment_id) || `TK-${id}`,
+    codeIdentity: str(row.code_identity) || '-',
+    kec: str(row.kec ?? row.KEC) || '-',
+    desa: str(row.desa ?? row.DESA) || '-',
+    kategori: str(row.kategori) || '-',
+    kbliAkhir: str(row.kbli_akhir) || '-',
+    namaUsaha: str(row.nama_usaha) || '-',
+    skalaUsaha: str(row.skala_usaha) || '-',
+    tahunOperasi: str(row.tahun_operasi) || '-',
+    tkLaki,
+    tkPr,
+    totalTkJkn,
+    tkLakiKonfirm,
+    tkPrKonfirm,
+    totalTkKonfirm,
+    username: str(row.username),
+    status: isConfirmed ? 'Sudah Dicek' : 'Belum Dicek',
+    isConfirmed,
+    confirmedBy: str(row.confirmed_by),
+    confirmedAt: str(row.confirmed_at),
+  }
+}
+
+let memoryStore = initialSeedTenagaKerja.map((item, idx) => mapRow({ ...item, id: idx + 1 }, idx))
+
+export async function GET(request: Request) {
+  const headers = {
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+  }
+
+  const { searchParams } = new URL(request.url)
+  const pageParam = parseInt(searchParams.get('page') || '1', 10)
+  const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam
+  const pageSizeParam = parseInt(searchParams.get('pageSize') || searchParams.get('limit') || '20', 10)
+  const pageSize = isNaN(pageSizeParam) || pageSizeParam < 1 ? 20 : Math.min(pageSizeParam, 200)
+  const search = (searchParams.get('query') || searchParams.get('search') || '').trim()
+  const kecParam = (searchParams.get('kec') || '').trim()
+  const kategoriParam = (searchParams.get('kategori') || '').trim()
+  const skalaParam = (searchParams.get('skala') || '').trim()
+  const statusParam = (searchParams.get('status') || '').trim()
+  const usernameParam = (searchParams.get('username') || '').trim()
+  const offset = (page - 1) * pageSize
+
+  try {
+    if (process.env.DATABASE_URL) {
+      await ensureTables()
+
+      const whereConditions: string[] = []
+      const params: any[] = []
+
+      if (search) {
+        params.push(`%${search}%`)
+        const idx = params.length
+        whereConditions.push(`(
+          COALESCE(assignment_id, '') ILIKE $${idx} OR
+          COALESCE(code_identity, '') ILIKE $${idx} OR
+          COALESCE(kec, '') ILIKE $${idx} OR
+          COALESCE(desa, '') ILIKE $${idx} OR
+          COALESCE(kategori, '') ILIKE $${idx} OR
+          COALESCE(kbli_akhir, '') ILIKE $${idx} OR
+          COALESCE(nama_usaha, '') ILIKE $${idx} OR
+          COALESCE(skala_usaha, '') ILIKE $${idx} OR
+          COALESCE(username, '') ILIKE $${idx}
+        )`)
+      }
+
+      if (kecParam && kecParam.toLowerCase() !== 'semua') {
+        params.push(kecParam)
+        whereConditions.push(`LOWER(TRIM(COALESCE(kec, ''))) = LOWER(TRIM($${params.length}))`)
+      }
+
+      if (kategoriParam && kategoriParam.toLowerCase() !== 'semua') {
+        params.push(kategoriParam)
+        whereConditions.push(`LOWER(TRIM(COALESCE(kategori, ''))) = LOWER(TRIM($${params.length}))`)
+      }
+
+      if (skalaParam && skalaParam.toLowerCase() !== 'semua') {
+        params.push(skalaParam)
+        whereConditions.push(`LOWER(TRIM(COALESCE(skala_usaha, ''))) = LOWER(TRIM($${params.length}))`)
+      }
+
+      if (usernameParam && usernameParam.toLowerCase() !== 'semua') {
+        params.push(usernameParam)
+        whereConditions.push(`LOWER(TRIM(COALESCE(username, ''))) = LOWER(TRIM($${params.length}))`)
+      }
+
+      if (statusParam) {
+        const sLower = statusParam.toLowerCase()
+        if (sLower.includes('sudah')) {
+          whereConditions.push(`(
+            tk_laki_konfirm IS NOT NULL OR
+            tk_pr_konfirm IS NOT NULL OR
+            total_tk_konfirm IS NOT NULL OR
+            COALESCE(status, '') ILIKE '%sudah%'
+          )`)
+        } else if (sLower.includes('belum')) {
+          whereConditions.push(`(
+            tk_laki_konfirm IS NULL AND
+            tk_pr_konfirm IS NULL AND
+            total_tk_konfirm IS NULL AND
+            (status IS NULL OR status NOT ILIKE '%sudah%')
+          )`)
+        }
+      }
+
+      const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
+
+      const countSql = `SELECT COUNT(*) AS total FROM konfirmasi_tenaga_kerja ${whereClause}`
+      const statsSql = `
+        SELECT
+          COUNT(*) AS total_all,
+          COUNT(*) FILTER (
+            WHERE tk_laki_konfirm IS NOT NULL
+               OR tk_pr_konfirm IS NOT NULL
+               OR total_tk_konfirm IS NOT NULL
+               OR COALESCE(status, '') ILIKE '%sudah%'
+          ) AS sudah_count
+        FROM konfirmasi_tenaga_kerja
+      `
+      const kecSql = `SELECT DISTINCT TRIM(kec) AS v FROM konfirmasi_tenaga_kerja WHERE kec IS NOT NULL AND TRIM(kec) != '' AND TRIM(kec) != '-' ORDER BY v ASC`
+      const katSql = `SELECT DISTINCT TRIM(kategori) AS v FROM konfirmasi_tenaga_kerja WHERE kategori IS NOT NULL AND TRIM(kategori) != '' AND TRIM(kategori) != '-' ORDER BY v ASC`
+      const skalaSql = `SELECT DISTINCT TRIM(skala_usaha) AS v FROM konfirmasi_tenaga_kerja WHERE skala_usaha IS NOT NULL AND TRIM(skala_usaha) != '' AND TRIM(skala_usaha) != '-' ORDER BY v ASC`
+      const userSql = `SELECT DISTINCT TRIM(username) AS v FROM konfirmasi_tenaga_kerja WHERE username IS NOT NULL AND TRIM(username) != '' AND TRIM(username) != '-' ORDER BY v ASC`
+      const dataSql = `
+        SELECT *
+        FROM konfirmasi_tenaga_kerja
+        ${whereClause}
+        ORDER BY id ASC
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+      `
+
+      const [countRes, statsRes, kecRes, katRes, skalaRes, userRes, dataRes] = await Promise.all([
+        pool.query(countSql, params).catch(() => ({ rows: [{ total: '0' }] })),
+        pool.query(statsSql).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
+        pool.query(kecSql).catch(() => ({ rows: [] })),
+        pool.query(katSql).catch(() => ({ rows: [] })),
+        pool.query(skalaSql).catch(() => ({ rows: [] })),
+        pool.query(userSql).catch(() => ({ rows: [] })),
+        pool.query(dataSql, [...params, pageSize, offset]).catch(() => ({ rows: [] })),
+      ])
+
+      const total = parseInt(countRes.rows[0]?.total || '0', 10)
+      const totalAll = parseInt(statsRes.rows[0]?.total_all || '0', 10)
+      const sudahCount = parseInt(statsRes.rows[0]?.sudah_count || '0', 10)
+      const belumCount = Math.max(0, totalAll - sudahCount)
+      const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+      return NextResponse.json(
+        {
+          data: dataRes.rows.map((r, i) => mapRow(r, offset + i)),
+          total,
+          totalAll,
+          sudahCount,
+          belumCount,
+          page,
+          pageSize,
+          totalPages,
+          kecList: kecRes.rows.map((r: any) => r.v).filter(Boolean),
+          kategoriList: katRes.rows.map((r: any) => r.v).filter(Boolean),
+          skalaList: skalaRes.rows.map((r: any) => r.v).filter(Boolean),
+          usernameList: userRes.rows.map((r: any) => r.v).filter(Boolean),
+        },
+        { headers }
+      )
+    }
+  } catch (error) {
+    console.error('Error fetching konfirmasi_tenaga_kerja:', error)
+  }
+
+  // Fallback in-memory response
+  let filtered = memoryStore
+  if (search) {
+    const q = search.toLowerCase()
+    filtered = filtered.filter(item =>
+      [item.assignmentId, item.codeIdentity, item.kec, item.desa, item.kategori, item.kbliAkhir, item.namaUsaha, item.skalaUsaha, item.username]
+        .some(v => (v || '').toLowerCase().includes(q))
+    )
+  }
+  if (kecParam && kecParam.toLowerCase() !== 'semua') {
+    filtered = filtered.filter(i => i.kec.toLowerCase() === kecParam.toLowerCase())
+  }
+  if (kategoriParam && kategoriParam.toLowerCase() !== 'semua') {
+    filtered = filtered.filter(i => i.kategori.toLowerCase() === kategoriParam.toLowerCase())
+  }
+  if (skalaParam && skalaParam.toLowerCase() !== 'semua') {
+    filtered = filtered.filter(i => i.skalaUsaha.toLowerCase() === skalaParam.toLowerCase())
+  }
+  if (usernameParam && usernameParam.toLowerCase() !== 'semua') {
+    filtered = filtered.filter(i => i.username.toLowerCase() === usernameParam.toLowerCase())
+  }
+  if (statusParam) {
+    const sLower = statusParam.toLowerCase()
+    if (sLower.includes('sudah')) filtered = filtered.filter(i => i.isConfirmed)
+    else if (sLower.includes('belum')) filtered = filtered.filter(i => !i.isConfirmed)
+  }
+
+  const total = filtered.length
+  const totalAll = memoryStore.length
+  const sudahCount = memoryStore.filter(i => i.isConfirmed).length
+  const belumCount = Math.max(0, totalAll - sudahCount)
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  return NextResponse.json(
+    {
+      data: filtered.slice(offset, offset + pageSize),
+      total,
+      totalAll,
+      sudahCount,
+      belumCount,
+      page,
+      pageSize,
+      totalPages,
+      kecList: Array.from(new Set(memoryStore.map(i => i.kec).filter(v => v && v !== '-'))).sort(),
+      kategoriList: Array.from(new Set(memoryStore.map(i => i.kategori).filter(v => v && v !== '-'))).sort(),
+      skalaList: Array.from(new Set(memoryStore.map(i => i.skalaUsaha).filter(v => v && v !== '-'))).sort(),
+      usernameList: Array.from(new Set(memoryStore.map(i => i.username).filter(v => v && v !== '-'))).sort(),
+    },
+    { headers }
+  )
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json()
+    const { action, rows, id, assignmentId, tkLakiKonfirm, tkPrKonfirm, totalTkKonfirm, username, confirmedBy } = body || {}
+
+    if (action === 'import' && Array.isArray(rows)) {
+      let importedCount = 0
+      let createdCount = 0
+      let updatedCount = 0
+
+      const normalizeRow = (row: Record<string, any>) => {
+        const map = new Map<string, string>()
+        for (const [k, v] of Object.entries(row)) {
+          if (v !== undefined && v !== null) {
+            const normKey = String(k).toLowerCase().replace(/[^a-z0-9]/g, '')
+            map.set(normKey, String(v).trim())
+          }
+        }
+        const get = (keys: string[]) => {
+          for (const k of keys) {
+            const norm = k.toLowerCase().replace(/[^a-z0-9]/g, '')
+            const val = map.get(norm)
+            if (val !== undefined && val !== '') return val
+          }
+          return ''
+        }
+
+        const tkL = toIntOrNull(get(['tk_laki', 'tklaki'])) ?? 0
+        const tkP = toIntOrNull(get(['tk_pr', 'tkpr'])) ?? 0
+        const tkJkn = toIntOrNull(get(['total_tk_jkn', 'totaltkjkn', 'total_tk'])) ?? tkL + tkP
+        const tkLK = toIntOrNull(get(['tk_laki_konfirm', 'tklakikonfirm']))
+        const tkPK = toIntOrNull(get(['tk_pr_konfirm', 'tkprkonfirm']))
+        const tkTotK = toIntOrNull(get(['total_tk_konfirm', 'totaltkkonfirm'])) ??
+          (tkLK !== null || tkPK !== null ? (tkLK ?? 0) + (tkPK ?? 0) : null)
+
+        return {
+          assignment_id: get(['assignment_id', 'assignmentid']),
+          code_identity: get(['code_identity', 'codeidentity', 'identity']),
+          kec: get(['kec', 'kecamatan']),
+          desa: get(['desa', 'kelurahan']),
+          kategori: get(['kategori', 'category']),
+          kbli_akhir: get(['kbli_akhir', 'kbliakhir', 'kbli']),
+          nama_usaha: get(['nama_usaha', 'namausaha', 'nama']),
+          skala_usaha: get(['skala_usaha', 'skalausaha', 'skala']),
+          tahun_operasi: get(['tahun_operasi', 'tahunoperasi', 'tahun']),
+          tk_laki: tkL,
+          tk_pr: tkP,
+          total_tk_jkn: tkJkn,
+          tk_laki_konfirm: tkLK,
+          tk_pr_konfirm: tkPK,
+          total_tk_konfirm: tkTotK,
+          username: get(['username', 'user_name', 'user']),
+          status: tkLK !== null || tkPK !== null || tkTotK !== null ? 'Sudah Dicek' : 'Belum Dicek',
+        }
+      }
+
+      if (process.env.DATABASE_URL) {
+        await ensureTables()
+
+        for (const rawRow of rows) {
+          const r = normalizeRow(rawRow)
+          if (!r.assignment_id && !r.code_identity && !r.nama_usaha) continue
+
+          let existingId: number | null = null
+          if (r.assignment_id) {
+            const existRes = await pool.query(
+              `SELECT id FROM konfirmasi_tenaga_kerja WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($1)) LIMIT 1`,
+              [r.assignment_id]
+            )
+            if (existRes.rows.length > 0) existingId = existRes.rows[0].id
+          }
+
+          if (existingId !== null) {
+            await pool.query(
+              `UPDATE konfirmasi_tenaga_kerja SET
+                code_identity = COALESCE(NULLIF($1, ''), code_identity),
+                kec = COALESCE(NULLIF($2, ''), kec),
+                desa = COALESCE(NULLIF($3, ''), desa),
+                kategori = COALESCE(NULLIF($4, ''), kategori),
+                kbli_akhir = COALESCE(NULLIF($5, ''), kbli_akhir),
+                nama_usaha = COALESCE(NULLIF($6, ''), nama_usaha),
+                skala_usaha = COALESCE(NULLIF($7, ''), skala_usaha),
+                tahun_operasi = COALESCE(NULLIF($8, ''), tahun_operasi),
+                tk_laki = $9,
+                tk_pr = $10,
+                total_tk_jkn = $11,
+                tk_laki_konfirm = COALESCE($12, tk_laki_konfirm),
+                tk_pr_konfirm = COALESCE($13, tk_pr_konfirm),
+                total_tk_konfirm = COALESCE($14, total_tk_konfirm),
+                username = COALESCE(NULLIF($15, ''), username),
+                updated_at = CURRENT_TIMESTAMP
+              WHERE id = $16`,
+              [
+                r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir, r.nama_usaha,
+                r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, existingId,
+              ]
+            )
+            updatedCount++
+          } else {
+            await pool.query(
+              `INSERT INTO konfirmasi_tenaga_kerja (
+                assignment_id, code_identity, kec, desa, kategori, kbli_akhir,
+                nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn,
+                tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, username, status
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+              [
+                r.assignment_id, r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir,
+                r.nama_usaha, r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, r.status,
+              ]
+            )
+            createdCount++
+          }
+          importedCount++
+        }
+
+        const actor = str(confirmedBy) || 'Petugas'
+        const initials = actor.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PT'
+        if (importedCount > 0) {
+          await pool.query(
+            `INSERT INTO activity_logs (user_initials, user_name, action_text) VALUES ($1, $2, $3)`,
+            [initials, actor, `Mengimpor ${importedCount} baris CSV ke konfirmasi_tenaga_kerja (${createdCount} baru, ${updatedCount} diperbarui)`]
+          ).catch(() => null)
+        }
+
+        return NextResponse.json({ ok: true, importedCount, createdCount, updatedCount })
+      }
+
+      // In-memory import
+      for (const rawRow of rows) {
+        const r = normalizeRow(rawRow)
+        if (!r.assignment_id && !r.code_identity && !r.nama_usaha) continue
+        const nextId = memoryStore.reduce((m, x) => Math.max(m, x.id), 0) + 1
+        memoryStore.push(mapRow({ ...r, id: nextId }))
+        createdCount++
+        importedCount++
+      }
+      return NextResponse.json({ ok: true, importedCount, createdCount, updatedCount })
+    }
+
+    // Save confirmation for a single row
+    if (!id && !assignmentId) {
+      return NextResponse.json({ error: 'ID atau assignmentId wajib diisi' }, { status: 400 })
+    }
+
+    const lk = toIntOrNull(tkLakiKonfirm)
+    const pr = toIntOrNull(tkPrKonfirm)
+    const tot = toIntOrNull(totalTkKonfirm) ?? ((lk ?? 0) + (pr ?? 0))
+
+    if (lk === null && pr === null && toIntOrNull(totalTkKonfirm) === null) {
+      return NextResponse.json({ error: 'Isi minimal satu nilai konfirmasi tenaga kerja' }, { status: 400 })
+    }
+
+    const finalLk = lk ?? 0
+    const finalPr = pr ?? 0
+    const finalTot = tot
+    const actor = str(confirmedBy) || 'Petugas'
+    const finalUsername = str(username)
+    const nowText = new Date().toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+    if (process.env.DATABASE_URL) {
+      await ensureTables()
+
+      const updateSql = id
+        ? `
+          UPDATE konfirmasi_tenaga_kerja
+          SET tk_laki_konfirm = $1,
+              tk_pr_konfirm = $2,
+              total_tk_konfirm = $3,
+              username = COALESCE(NULLIF($4, ''), username),
+              status = 'Sudah Dicek',
+              confirmed_by = $5,
+              confirmed_at = $6,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = $7
+          RETURNING *
+        `
+        : `
+          UPDATE konfirmasi_tenaga_kerja
+          SET tk_laki_konfirm = $1,
+              tk_pr_konfirm = $2,
+              total_tk_konfirm = $3,
+              username = COALESCE(NULLIF($4, ''), username),
+              status = 'Sudah Dicek',
+              confirmed_by = $5,
+              confirmed_at = $6,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($7))
+          RETURNING *
+        `
+
+      const res = await pool.query(updateSql, [finalLk, finalPr, finalTot, finalUsername, actor, nowText, id ?? assignmentId])
+      if (res.rows.length === 0) {
+        return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 })
+      }
+
+      const item = mapRow(res.rows[0])
+      const initials = actor.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PT'
+      await pool.query(
+        `INSERT INTO activity_logs (user_initials, user_name, action_text) VALUES ($1, $2, $3)`,
+        [initials, actor, `Konfirmasi Tenaga Kerja ${item.namaUsaha} (${item.assignmentId}): L=${finalLk}, P=${finalPr}, Total=${finalTot}`]
+      ).catch(() => null)
+
+      return NextResponse.json({ ok: true, item })
+    }
+
+    let updated: ReturnType<typeof mapRow> | null = null
+    memoryStore = memoryStore.map(r => {
+      const match = id ? r.id === id : r.assignmentId.toLowerCase() === String(assignmentId).toLowerCase()
+      if (!match) return r
+      updated = {
+        ...r,
+        tkLakiKonfirm: finalLk,
+        tkPrKonfirm: finalPr,
+        totalTkKonfirm: finalTot,
+        username: finalUsername || r.username,
+        status: 'Sudah Dicek',
+        isConfirmed: true,
+        confirmedBy: actor,
+        confirmedAt: nowText,
+      }
+      return updated
+    })
+
+    if (!updated) {
+      return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 })
+    }
+
+    return NextResponse.json({ ok: true, item: updated })
+  } catch (error) {
+    console.error('Error saving konfirmasi_tenaga_kerja:', error)
+    return NextResponse.json({ error: 'Gagal menyimpan data Check Tenaga Kerja' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: Request) {
+  return POST(request)
+}

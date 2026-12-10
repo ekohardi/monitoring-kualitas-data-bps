@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'progress_konfirmasi_kbli' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'progress_konfirmasi_kbli' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
 
 const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
 const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
@@ -304,6 +304,7 @@ function App() {
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
     { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
+    { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja', icon: Users },
     ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI', icon: BarChart3 }] : []),
     ...(isCurrentAdmin ? [{ id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck }] : []),
     { id: 'progress_check', label: 'Progress Check', icon: BarChart3 },
@@ -435,6 +436,8 @@ function App() {
             <Dashboard setTab={setTab} />
           ) : tab === 'konfirmasi_kbli' ? (
             <KonfirmasiKbliPage currentUser={currentUser} />
+          ) : tab === 'check_tenaga_kerja' ? (
+            <CheckTenagaKerjaPage currentUser={currentUser} />
           ) : tab === 'progress_konfirmasi_kbli' && isCurrentAdmin ? (
             <ProgressKonfirmasiKbliPage currentUser={currentUser} />
           ) : tab === 'aktivasi_akun' && isCurrentAdmin ? (
@@ -4825,6 +4828,538 @@ function AktivasiAkunPage({ currentUser }: { currentUser: any }) {
           </div>
         )}
       </section>
+    </>
+  )
+}
+
+type CheckTenagaKerjaRecord = {
+  id: number
+  assignmentId: string
+  codeIdentity: string
+  kec: string
+  desa: string
+  kategori: string
+  kbliAkhir: string
+  namaUsaha: string
+  skalaUsaha: string
+  tahunOperasi: string
+  tkLaki: number
+  tkPr: number
+  totalTkJkn: number
+  tkLakiKonfirm: number | null
+  tkPrKonfirm: number | null
+  totalTkKonfirm: number | null
+  username: string
+  status: string
+  isConfirmed: boolean
+  confirmedBy: string
+  confirmedAt: string
+}
+
+function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
+  const [items, setItems] = useState<CheckTenagaKerjaRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [kecFilter, setKecFilter] = useState('Semua')
+  const [kategoriFilter, setKategoriFilter] = useState('Semua')
+  const [skalaFilter, setSkalaFilter] = useState('Semua')
+  const [statusFilter, setStatusFilter] = useState('Semua')
+  const [usernameFilter, setUsernameFilter] = useState('Semua')
+  const [kecList, setKecList] = useState<string[]>([])
+  const [kategoriList, setKategoriList] = useState<string[]>([])
+  const [skalaList, setSkalaList] = useState<string[]>([])
+  const [usernameList, setUsernameList] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [total, setTotal] = useState(0)
+  const [totalAll, setTotalAll] = useState(0)
+  const [sudahCount, setSudahCount] = useState(0)
+  const [belumCount, setBelumCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string }>>({})
+  const [savingId, setSavingId] = useState<number | null>(null)
+  const [toast, setToast] = useState('')
+  const [importOpen, setImportOpen] = useState(false)
+  const [importRows, setImportRows] = useState<Record<string, string>[]>([])
+  const [importFileName, setImportFileName] = useState('')
+  const [importHeaders, setImportHeaders] = useState<string[]>([])
+  const [importLoading, setImportLoading] = useState(false)
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
+  const [importError, setImportError] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const loadData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true)
+    try {
+      const url = `/api/check-tenaga-kerja?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kec=${encodeURIComponent(kecFilter === 'Semua' ? '' : kecFilter)}&kategori=${encodeURIComponent(kategoriFilter === 'Semua' ? '' : kategoriFilter)}&skala=${encodeURIComponent(skalaFilter === 'Semua' ? '' : skalaFilter)}&status=${encodeURIComponent(statusFilter === 'Semua' ? '' : statusFilter)}&username=${encodeURIComponent(usernameFilter === 'Semua' ? '' : usernameFilter)}&_t=${Date.now()}`
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      const rows: CheckTenagaKerjaRecord[] = Array.isArray(json.data) ? json.data : []
+      setItems(rows)
+      setTotal(typeof json.total === 'number' ? json.total : rows.length)
+      setTotalAll(typeof json.totalAll === 'number' ? json.totalAll : rows.length)
+      setSudahCount(typeof json.sudahCount === 'number' ? json.sudahCount : 0)
+      setBelumCount(typeof json.belumCount === 'number' ? json.belumCount : 0)
+      setTotalPages(typeof json.totalPages === 'number' ? json.totalPages : 1)
+      if (Array.isArray(json.kecList)) setKecList(json.kecList)
+      if (Array.isArray(json.kategoriList)) setKategoriList(json.kategoriList)
+      if (Array.isArray(json.skalaList)) setSkalaList(json.skalaList)
+      if (Array.isArray(json.usernameList)) setUsernameList(json.usernameList)
+    } catch (err) {
+      console.error('Failed to load konfirmasi_tenaga_kerja:', err)
+    } finally {
+      if (showSpinner) setLoading(false)
+    }
+  }, [page, pageSize, debouncedQuery, kecFilter, kategoriFilter, skalaFilter, statusFilter, usernameFilter])
+
+  useEffect(() => {
+    loadData(true)
+  }, [loadData])
+
+  function getDraft(item: CheckTenagaKerjaRecord) {
+    if (drafts[item.id]) return drafts[item.id]
+    return {
+      lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
+      pr: item.tkPrKonfirm !== null ? String(item.tkPrKonfirm) : '',
+      tot: item.totalTkKonfirm !== null ? String(item.totalTkKonfirm) : '',
+    }
+  }
+
+  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot', val: string) {
+    const clean = val.replace(/[^0-9]/g, '')
+    setDrafts(prev => {
+      const cur = prev[item.id] || {
+        lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
+        pr: item.tkPrKonfirm !== null ? String(item.tkPrKonfirm) : '',
+        tot: item.totalTkKonfirm !== null ? String(item.totalTkKonfirm) : '',
+      }
+      const next = { ...cur, [field]: clean }
+      if (field === 'lk' || field === 'pr') {
+        const lkNum = next.lk === '' ? 0 : parseInt(next.lk, 10)
+        const prNum = next.pr === '' ? 0 : parseInt(next.pr, 10)
+        next.tot = next.lk === '' && next.pr === '' ? '' : String(lkNum + prNum)
+      }
+      return { ...prev, [item.id]: next }
+    })
+  }
+
+  async function saveRow(item: CheckTenagaKerjaRecord) {
+    const d = getDraft(item)
+    if (d.lk === '' && d.pr === '' && d.tot === '') {
+      window.alert('Isi minimal satu kolom konfirmasi tenaga kerja terlebih dahulu.')
+      return
+    }
+    setSavingId(item.id)
+    try {
+      const confirmedBy = currentUser?.name || currentUser?.username || 'Petugas'
+      const res = await fetch('/api/check-tenaga-kerja', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: item.id,
+          assignmentId: item.assignmentId,
+          tkLakiKonfirm: d.lk === '' ? 0 : parseInt(d.lk, 10),
+          tkPrKonfirm: d.pr === '' ? 0 : parseInt(d.pr, 10),
+          totalTkKonfirm: d.tot === '' ? (parseInt(d.lk || '0', 10) + parseInt(d.pr || '0', 10)) : parseInt(d.tot, 10),
+          username: item.username || currentUser?.username || '',
+          confirmedBy,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        window.alert(json?.error || 'Gagal menyimpan data tenaga kerja.')
+        return
+      }
+      if (json?.item) {
+        setItems(prev => prev.map(r => (r.id === item.id ? json.item : r)))
+        if (!item.isConfirmed) {
+          setSudahCount(c => c + 1)
+          setBelumCount(c => Math.max(0, c - 1))
+        }
+      }
+      setToast(`Konfirmasi TK ${item.namaUsaha} tersimpan`)
+      setTimeout(() => setToast(''), 2800)
+    } catch (err) {
+      console.error('Failed to save check_tenaga_kerja:', err)
+      window.alert('Terjadi kesalahan saat menyimpan data.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  function downloadTkTemplate() {
+    const headers = [
+      'assignment_id', 'code_identity', 'KEC', 'DESA', 'kategori', 'kbli_akhir',
+      'nama_usaha', 'skala_usaha', 'tahun_operasi', 'tk_laki', 'tk_pr', 'total_tk_jkn',
+      'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'username',
+    ]
+    const sample = [
+      'TBN-TK-010', '3523010010', 'Bancar', 'Bulu Meduro', 'G', '47111',
+      'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', 'dwi.santoso',
+    ]
+    const csvContent = `${headers.join(',')}\n${sample.map(v => `"${v}"`).join(',')}\n`
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'template_import_konfirmasi_tenaga_kerja.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleTkCsvChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setImportError('')
+    const file = e.target.files?.[0]
+    if (!file) return
+    setImportFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = ev => {
+      try {
+        const parsed = parseCsv(String(ev.target?.result || ''))
+        if (!parsed.rows || parsed.rows.length === 0) {
+          setImportError('File CSV kosong atau tidak memiliki baris data yang valid.')
+          setImportRows([])
+          setImportHeaders([])
+          return
+        }
+        setImportRows(parsed.rows)
+        setImportHeaders(parsed.headers)
+      } catch {
+        setImportError('Gagal membaca file CSV.')
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  async function executeTkCsvImport() {
+    if (importRows.length === 0) return
+    setImportLoading(true)
+    setImportError('')
+    const totalRows = importRows.length
+    setImportProgress({ done: 0, total: totalRows })
+    const batchSize = 250
+    let totalImported = 0
+
+    try {
+      const confirmedBy = currentUser?.name || currentUser?.username || 'Petugas'
+      for (let i = 0; i < totalRows; i += batchSize) {
+        const chunk = importRows.slice(i, i + batchSize)
+        const res = await fetch('/api/check-tenaga-kerja', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy }),
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok) throw new Error(json?.error || 'Gagal mengimpor CSV')
+        totalImported += json?.importedCount || 0
+        setImportProgress({ done: Math.min(i + chunk.length, totalRows), total: totalRows })
+      }
+      setImportOpen(false)
+      setImportRows([])
+      await loadData(true)
+      setToast(`Berhasil mengimpor ${totalImported} baris Check Tenaga Kerja`)
+      setTimeout(() => setToast(''), 3000)
+    } catch (err: any) {
+      setImportError(err?.message || 'Terjadi kesalahan saat mengimpor CSV.')
+    } finally {
+      setImportLoading(false)
+      setImportProgress(null)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">VERIFIKASI TENAGA KERJA</p>
+          <h1>Check Tenaga Kerja</h1>
+          <p className="muted">Pengecekan jumlah tenaga kerja JKN dan input konfirmasi (tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm) per usaha.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="outline" onClick={downloadTkTemplate}>
+            <Download style={{ width: 15, height: 15 }} /> Template CSV
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              setImportError('')
+              setImportRows([])
+              setImportFileName('')
+              setImportHeaders([])
+              setImportOpen(true)
+            }}
+          >
+            <Upload style={{ width: 15, height: 15 }} /> Import CSV
+          </button>
+          <button className="outline" onClick={() => loadData(true)} disabled={loading}>
+            <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 style={{ width: 16, height: 16 }} /> {toast}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Usaha</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{totalAll}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Sudah Dicek</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>{sudahCount}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Belum Dicek</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{belumCount}</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div className="search-box" style={{ flex: '1 1 240px' }}>
+            <Search />
+            <input
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              placeholder="Cari assignment_id, code_identity, KEC, DESA, nama_usaha, KBLI..."
+            />
+          </div>
+          <select value={kecFilter} onChange={e => { setKecFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua KEC</option>
+            {kecList.map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+          <select value={kategoriFilter} onChange={e => { setKategoriFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Kategori</option>
+            {kategoriList.map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+          <select value={skalaFilter} onChange={e => { setSkalaFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Skala</option>
+            {skalaList.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Status</option>
+            <option value="Belum Dicek">Belum Dicek</option>
+            <option value="Sudah Dicek">Sudah Dicek</option>
+          </select>
+          {usernameList.length > 0 && (
+            <select value={usernameFilter} onChange={e => { setUsernameFilter(e.target.value); setPage(1) }}>
+              <option value="Semua">Semua User</option>
+              {usernameList.map(u => <option key={u} value={u}>{u}</option>)}
+            </select>
+          )}
+          <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}>
+            <option value={10}>10 / hal</option>
+            <option value={20}>20 / hal</option>
+            <option value={50}>50 / hal</option>
+            <option value={100}>100 / hal</option>
+          </select>
+        </div>
+
+        <div className="table-scroll" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, whiteSpace: 'nowrap' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>No</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>assignment_id</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>code_identity</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>KEC</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>DESA</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>kategori</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>kbli_akhir</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>nama_usaha</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>skala_usaha</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>tahun_operasi</th>
+                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>tk_laki</th>
+                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>tk_pr</th>
+                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>total_tk_jkn</th>
+                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>tk_laki_konfirm</th>
+                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>tk_pr_konfirm</th>
+                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>total_tk_konfirm</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>username</th>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>Status / Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={18} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Memuat data Check Tenaga Kerja...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={18} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Tidak ada data pada tabel <code>konfirmasi_tenaga_kerja</code>.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item, idx) => {
+                  const d = getDraft(item)
+                  const isSaving = savingId === item.id
+                  const rowNo = (page - 1) * pageSize + idx + 1
+                  return (
+                    <tr
+                      key={`${item.id}-${item.assignmentId}`}
+                      style={{
+                        borderBottom: '1px solid #f1f5f9',
+                        background: item.isConfirmed ? '#f8fffc' : '#ffffff',
+                      }}
+                    >
+                      <td style={{ padding: '8px 10px', color: '#64748b' }}>{rowNo}</td>
+                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.assignmentId}</td>
+                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.codeIdentity}</td>
+                      <td style={{ padding: '8px 10px' }}>{item.kec}</td>
+                      <td style={{ padding: '8px 10px' }}>{item.desa}</td>
+                      <td style={{ padding: '8px 10px' }}>{item.kategori}</td>
+                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.kbliAkhir}</td>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, maxWidth: 220, whiteSpace: 'normal' }}>{item.namaUsaha}</td>
+                      <td style={{ padding: '8px 10px' }}>{item.skalaUsaha}</td>
+                      <td style={{ padding: '8px 10px' }}>{item.tahunOperasi}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkLaki}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkPr}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>{item.totalTkJkn}</td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={d.lk}
+                          onChange={e => updateDraft(item, 'lk', e.target.value)}
+                          placeholder="0"
+                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
+                        />
+                      </td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={d.pr}
+                          onChange={e => updateDraft(item, 'pr', e.target.value)}
+                          placeholder="0"
+                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
+                        />
+                      </td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={d.tot}
+                          onChange={e => updateDraft(item, 'tot', e.target.value)}
+                          placeholder="0"
+                          style={{ width: 74, padding: '5px 7px', borderRadius: 6, border: '1px solid #93c5fd', background: '#fff', textAlign: 'right', fontWeight: 700, fontSize: 12.5 }}
+                        />
+                      </td>
+                      <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
+                        {item.username || '-'}
+                      </td>
+                      <td style={{ padding: '8px 10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className={item.isConfirmed ? 'badge done' : 'badge pending'}>
+                            {item.status}
+                          </span>
+                          <button
+                            className="primary"
+                            disabled={isSaving}
+                            onClick={() => saveRow(item)}
+                            style={{ padding: '5px 10px', fontSize: 12 }}
+                          >
+                            {isSaving ? '...' : 'Simpan'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="table-footer" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <span>
+            Menampilkan {items.length} dari {total} data (Halaman {page} dari {totalPages})
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="outline" disabled={page <= 1 || loading} onClick={() => setPage(p => Math.max(1, p - 1))}>
+              Sebelumnya
+            </button>
+            <button className="outline" disabled={page >= totalPages || loading} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {importOpen && (
+        <div className="modal-backdrop" onClick={() => !importLoading && setImportOpen(false)}>
+          <div className="user-modal" style={{ maxWidth: 560 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow blue">IMPORT DATA CSV</p>
+                <h2>Import ke Tabel konfirmasi_tenaga_kerja</h2>
+              </div>
+              <button className="close-modal" disabled={importLoading} onClick={() => setImportOpen(false)}>
+                <X />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                Unggah file CSV berisi kolom <code>assignment_id, code_identity, KEC, DESA, kategori, kbli_akhir, nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn, username</code>.
+              </p>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={importLoading}
+                onChange={handleTkCsvChange}
+                style={{ padding: 10, border: '1px dashed #94a3b8', borderRadius: 8, background: '#f8fafc', fontSize: 13 }}
+              />
+              {importError && (
+                <div style={{ padding: '10px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+                  {importError}
+                </div>
+              )}
+              {importRows.length > 0 && (
+                <div style={{ padding: '12px', borderRadius: 8, background: '#f0f9ff', border: '1px solid #bae6fd', fontSize: 13, color: '#0c4a6e' }}>
+                  <div><strong>File:</strong> {importFileName}</div>
+                  <div><strong>Jumlah baris:</strong> {importRows.length} baris</div>
+                  <div style={{ marginTop: 4, fontSize: 12, color: '#0369a1' }}>
+                    <strong>Kolom ({importHeaders.length}):</strong> {importHeaders.slice(0, 8).join(', ')}{importHeaders.length > 8 ? ', ...' : ''}
+                  </div>
+                </div>
+              )}
+              {importProgress && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600 }}>
+                    <span>Mengimpor...</span>
+                    <span>{importProgress.done} / {importProgress.total}</span>
+                  </div>
+                  <div style={{ width: '100%', height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`, height: '100%', background: '#0284c7' }} />
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="modal-actions" style={{ marginTop: 16 }}>
+              <button className="outline" disabled={importLoading} onClick={() => setImportOpen(false)}>Batal</button>
+              <button className="primary" disabled={importLoading || importRows.length === 0} onClick={executeTkCsvImport}>
+                {importLoading ? 'Mengimpor...' : `Impor ${importRows.length || ''} Data`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

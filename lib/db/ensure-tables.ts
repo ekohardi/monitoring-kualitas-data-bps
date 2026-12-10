@@ -311,6 +311,51 @@ export const initialSeedKonfirmasiKbli = [
   },
 ]
 
+export const initialSeedTenagaKerja = [
+  {
+    assignment_id: 'TBN-TK-001',
+    code_identity: '3523010001',
+    kec: 'Bancar',
+    desa: 'Bulu Meduro',
+    kategori: 'G',
+    kbli_akhir: '47111',
+    nama_usaha: 'Warung Sumber Rejeki',
+    skala_usaha: 'Mikro',
+    tahun_operasi: '2020',
+    tk_laki: 2,
+    tk_pr: 3,
+    total_tk_jkn: 5,
+    tk_laki_konfirm: null,
+    tk_pr_konfirm: null,
+    total_tk_konfirm: null,
+    username: 'dwi.santoso',
+    status: 'Belum Dicek',
+    confirmed_by: '',
+    confirmed_at: '',
+  },
+  {
+    assignment_id: 'TBN-TK-002',
+    code_identity: '3523020014',
+    kec: 'Tambakboyo',
+    desa: 'Pabeyan',
+    kategori: 'C',
+    kbli_akhir: '10710',
+    nama_usaha: 'Roti Bu Tini',
+    skala_usaha: 'Kecil',
+    tahun_operasi: '2018',
+    tk_laki: 4,
+    tk_pr: 6,
+    total_tk_jkn: 10,
+    tk_laki_konfirm: 4,
+    tk_pr_konfirm: 7,
+    total_tk_konfirm: 11,
+    username: 'admin',
+    status: 'Sudah Dicek',
+    confirmed_by: 'Admin Rina',
+    confirmed_at: '10 Des 2026, 09:15',
+  },
+]
+
 // Ensures PostgreSQL tables, columns, and seed exist in database
 export async function ensureTables() {
   if (!process.env.DATABASE_URL) return
@@ -469,6 +514,44 @@ export async function ensureTables() {
       CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_status ON konfirmasi_kbli (status_verifikasi);
 
       ALTER TABLE "user" ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'Aktif';
+
+      CREATE TABLE IF NOT EXISTS konfirmasi_tenaga_kerja (
+        id SERIAL PRIMARY KEY,
+        assignment_id TEXT,
+        code_identity TEXT,
+        kec TEXT,
+        desa TEXT,
+        kategori TEXT,
+        kbli_akhir TEXT,
+        nama_usaha TEXT,
+        skala_usaha TEXT,
+        tahun_operasi TEXT,
+        tk_laki INTEGER DEFAULT 0,
+        tk_pr INTEGER DEFAULT 0,
+        total_tk_jkn INTEGER DEFAULT 0,
+        tk_laki_konfirm INTEGER,
+        tk_pr_konfirm INTEGER,
+        total_tk_konfirm INTEGER,
+        username TEXT,
+        status TEXT DEFAULT 'Belum Dicek',
+        confirmed_by TEXT,
+        confirmed_at TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek';
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_at TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_tk_assignment_id ON konfirmasi_tenaga_kerja (assignment_id);
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_tk_kec ON konfirmasi_tenaga_kerja (kec);
+      CREATE INDEX IF NOT EXISTS idx_konfirmasi_tk_username ON konfirmasi_tenaga_kerja (username);
     `)
 
     try {
@@ -569,6 +652,24 @@ export async function ensureTables() {
           item.kategori_asal, item.kbli_isian_petugas, item.judul_kbli_asal, item.jenis_error, item.keterangan_error,
           item.kegiatan_utama, item.produk, item.saran_1_genai, item.judul_saran_1_genai, item.saran_2_genai, item.saran_3_genai,
           item.flag_genai, item.status_verifikasi, item.kode_kbli_menurut_kab_kota, (item as any).user_name || ''
+        ]).catch(() => null)
+      }
+    }
+
+    const tkCountRes = await pool.query(`SELECT COUNT(*) AS c FROM konfirmasi_tenaga_kerja`).catch(() => ({ rows: [{ c: 0 }] }))
+    const tkCount = parseInt(tkCountRes.rows[0]?.c || '0', 10)
+    if (tkCount === 0) {
+      for (const tk of initialSeedTenagaKerja) {
+        await pool.query(`
+          INSERT INTO konfirmasi_tenaga_kerja (
+            assignment_id, code_identity, kec, desa, kategori, kbli_akhir,
+            nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn,
+            tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, username, status, confirmed_by, confirmed_at
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+        `, [
+          tk.assignment_id, tk.code_identity, tk.kec, tk.desa, tk.kategori, tk.kbli_akhir,
+          tk.nama_usaha, tk.skala_usaha, tk.tahun_operasi, tk.tk_laki, tk.tk_pr, tk.total_tk_jkn,
+          tk.tk_laki_konfirm, tk.tk_pr_konfirm, tk.total_tk_konfirm, (tk as any).username || '', tk.status, tk.confirmed_by, tk.confirmed_at
         ]).catch(() => null)
       }
     }

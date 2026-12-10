@@ -154,6 +154,31 @@ export const konfirmasiKbli = pgTable('konfirmasi_kbli', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 })
 
+export const konfirmasiTenagaKerja = pgTable('konfirmasi_tenaga_kerja', {
+  id: integer('id').primaryKey(),
+  assignmentId: text('assignment_id'),
+  codeIdentity: text('code_identity'),
+  kec: text('kec'),
+  desa: text('desa'),
+  kategori: text('kategori'),
+  kbliAkhir: text('kbli_akhir'),
+  namaUsaha: text('nama_usaha'),
+  skalaUsaha: text('skala_usaha'),
+  tahunOperasi: text('tahun_operasi'),
+  tkLaki: integer('tk_laki').default(0),
+  tkPr: integer('tk_pr').default(0),
+  totalTkJkn: integer('total_tk_jkn').default(0),
+  tkLakiKonfirm: integer('tk_laki_konfirm'),
+  tkPrKonfirm: integer('tk_pr_konfirm'),
+  totalTkKonfirm: integer('total_tk_konfirm'),
+  username: text('username'),
+  status: text('status').default('Belum Dicek'),
+  confirmedBy: text('confirmed_by'),
+  confirmedAt: text('confirmed_at'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+})
+
 export const managedUser = user
 export type ManagedUser = typeof user.$inferSelect
 export type KbliCheck = typeof kbliChecks.$inferSelect
@@ -161,3 +186,4 @@ export type NegativeNtbCheck = typeof negativeNtbChecks.$inferSelect
 export type AssignmentCheck = typeof assignmentChecks.$inferSelect
 export type ActivityLog = typeof activityLogs.$inferSelect
 export type KonfirmasiKbli = typeof konfirmasiKbli.$inferSelect
+export type KonfirmasiTenagaKerja = typeof konfirmasiTenagaKerja.$inferSelect
