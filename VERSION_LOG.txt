@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.13] - 2026-12-10 14:16 WIB | commit: 5945ed6
+- fix upload csv (5945ed6)
+
 [1.01.12] - 2026-12-10 14:12 WIB | commit: 76eee3d
 - fix table save to konfirmasi tenaga kerja upload csv (76eee3d)
 
