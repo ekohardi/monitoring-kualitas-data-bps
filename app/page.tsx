@@ -4910,6 +4910,8 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const [skalaFilter, setSkalaFilter] = useState('Semua')
   const [statusFilter, setStatusFilter] = useState('Semua')
   const [usernameFilter, setUsernameFilter] = useState('Semua')
+  const [sortBy, setSortBy] = useState('id')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [kecList, setKecList] = useState<string[]>([])
   const [kategoriList, setKategoriList] = useState<string[]>([])
   const [skalaList, setSkalaList] = useState<string[]>([])
@@ -4948,7 +4950,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const loadData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
-      const url = `/api/check-tenaga-kerja?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kec=${encodeURIComponent(kecFilter === 'Semua' ? '' : kecFilter)}&kategori=${encodeURIComponent(kategoriFilter === 'Semua' ? '' : kategoriFilter)}&skala=${encodeURIComponent(skalaFilter === 'Semua' ? '' : skalaFilter)}&status=${encodeURIComponent(statusFilter === 'Semua' ? '' : statusFilter)}&username=${encodeURIComponent(usernameFilter === 'Semua' ? '' : usernameFilter)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
+      const url = `/api/check-tenaga-kerja?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kec=${encodeURIComponent(kecFilter === 'Semua' ? '' : kecFilter)}&kategori=${encodeURIComponent(kategoriFilter === 'Semua' ? '' : kategoriFilter)}&skala=${encodeURIComponent(skalaFilter === 'Semua' ? '' : skalaFilter)}&status=${encodeURIComponent(statusFilter === 'Semua' ? '' : statusFilter)}&username=${encodeURIComponent(usernameFilter === 'Semua' ? '' : usernameFilter)}&sortBy=${encodeURIComponent(sortBy)}&sortDir=${encodeURIComponent(sortDir)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
@@ -4968,7 +4970,40 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     } finally {
       if (showSpinner) setLoading(false)
     }
-  }, [page, pageSize, debouncedQuery, kecFilter, kategoriFilter, skalaFilter, statusFilter, usernameFilter, loginUser, loginName, loginRole])
+  }, [page, pageSize, debouncedQuery, kecFilter, kategoriFilter, skalaFilter, statusFilter, usernameFilter, sortBy, sortDir, loginUser, loginName, loginRole])
+
+  function toggleSort(col: string) {
+    if (sortBy === col) {
+      setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortBy(col)
+      setSortDir('asc')
+    }
+    setPage(1)
+  }
+
+  function renderSortHeader(col: string, label: string, opts?: { align?: 'left' | 'right'; bg?: string; color?: string }) {
+    const active = sortBy === col
+    const indicator = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'
+    return (
+      <th
+        onClick={() => toggleSort(col)}
+        title={`Urutkan berdasarkan ${label}`}
+        style={{
+          padding: '10px 10px',
+          color: active ? '#0284c7' : (opts?.color || '#475569'),
+          background: opts?.bg,
+          textAlign: opts?.align || 'left',
+          cursor: 'pointer',
+          userSelect: 'none',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+        <span style={{ fontSize: 10, opacity: active ? 1 : 0.45 }}>{indicator}</span>
+      </th>
+    )
+  }
 
   useEffect(() => {
     loadData(true)
@@ -5240,24 +5275,24 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, whiteSpace: 'nowrap' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>No</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>assignment_id</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>code_identity</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>KEC</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>DESA</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>kategori</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>kbli_akhir</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>nama_usaha</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>skala_usaha</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>tahun_operasi</th>
-                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>tk_laki</th>
-                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>tk_pr</th>
-                <th style={{ padding: '10px 10px', color: '#475569', textAlign: 'right' }}>total_tk_jkn</th>
-                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>tk_laki_konfirm</th>
-                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>tk_pr_konfirm</th>
-                <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff' }}>total_tk_konfirm</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>username</th>
-                <th style={{ padding: '10px 10px', color: '#475569' }}>Status / Aksi</th>
+                {renderSortHeader('id', 'No')}
+                {renderSortHeader('assignment_id', 'assignment_id')}
+                {renderSortHeader('code_identity', 'code_identity')}
+                {renderSortHeader('kec', 'KEC')}
+                {renderSortHeader('desa', 'DESA')}
+                {renderSortHeader('kategori', 'kategori')}
+                {renderSortHeader('kbli_akhir', 'kbli_akhir')}
+                {renderSortHeader('nama_usaha', 'nama_usaha')}
+                {renderSortHeader('skala_usaha', 'skala_usaha')}
+                {renderSortHeader('tahun_operasi', 'tahun_operasi')}
+                {renderSortHeader('tk_laki', 'tk_laki', { align: 'right' })}
+                {renderSortHeader('tk_pr', 'tk_pr', { align: 'right' })}
+                {renderSortHeader('total_tk_jkn', 'total_tk_jkn', { align: 'right' })}
+                {renderSortHeader('tk_laki_konfirm', 'tk_laki_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('tk_pr_konfirm', 'tk_pr_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('total_tk_konfirm', 'total_tk_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('username', 'username')}
+                {renderSortHeader('status', 'Status / Aksi')}
               </tr>
             </thead>
             <tbody>

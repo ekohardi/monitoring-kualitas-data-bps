@@ -148,7 +148,31 @@ export async function GET(request: Request) {
   const skalaParam = (searchParams.get('skala') || '').trim()
   const statusParam = (searchParams.get('status') || '').trim()
   const usernameParam = (searchParams.get('username') || '').trim()
+  const sortByParam = (searchParams.get('sortBy') || 'id').trim()
+  const sortDirParam = (searchParams.get('sortDir') || 'asc').trim().toLowerCase() === 'desc' ? 'DESC' : 'ASC'
   const offset = (page - 1) * pageSize
+
+  const sortColumnMap: Record<string, string> = {
+    id: 'id',
+    assignment_id: 'assignment_id',
+    code_identity: 'code_identity',
+    kec: 'kec',
+    desa: 'desa',
+    kategori: 'kategori',
+    kbli_akhir: 'kbli_akhir',
+    nama_usaha: 'nama_usaha',
+    skala_usaha: 'skala_usaha',
+    tahun_operasi: 'tahun_operasi',
+    tk_laki: 'tk_laki',
+    tk_pr: 'tk_pr',
+    total_tk_jkn: 'total_tk_jkn',
+    tk_laki_konfirm: 'tk_laki_konfirm',
+    tk_pr_konfirm: 'tk_pr_konfirm',
+    total_tk_konfirm: 'total_tk_konfirm',
+    username: 'username',
+    status: `(CASE WHEN tk_laki_konfirm IS NOT NULL OR tk_pr_konfirm IS NOT NULL OR total_tk_konfirm IS NOT NULL OR COALESCE(status, '') ILIKE '%sudah%' THEN 1 ELSE 0 END)`,
+  }
+  const orderExpr = sortColumnMap[sortByParam] || 'id'
 
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
   const sessionUser = session?.user as Record<string, any> | undefined
@@ -258,7 +282,7 @@ export async function GET(request: Request) {
         SELECT *
         FROM konfirmasi_tenaga_kerja
         ${whereClause}
-        ORDER BY id ASC
+        ORDER BY ${orderExpr} ${sortDirParam} NULLS LAST, id ASC
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}
       `
 
@@ -334,6 +358,41 @@ export async function GET(request: Request) {
     if (sLower.includes('sudah')) filtered = filtered.filter(i => i.isConfirmed)
     else if (sLower.includes('belum')) filtered = filtered.filter(i => !i.isConfirmed)
   }
+
+  const fieldMap: Record<string, keyof ReturnType<typeof mapRow>> = {
+    id: 'id',
+    assignment_id: 'assignmentId',
+    code_identity: 'codeIdentity',
+    kec: 'kec',
+    desa: 'desa',
+    kategori: 'kategori',
+    kbli_akhir: 'kbliAkhir',
+    nama_usaha: 'namaUsaha',
+    skala_usaha: 'skalaUsaha',
+    tahun_operasi: 'tahunOperasi',
+    tk_laki: 'tkLaki',
+    tk_pr: 'tkPr',
+    total_tk_jkn: 'totalTkJkn',
+    tk_laki_konfirm: 'tkLakiKonfirm',
+    tk_pr_konfirm: 'tkPrKonfirm',
+    total_tk_konfirm: 'totalTkKonfirm',
+    username: 'username',
+    status: 'status',
+  }
+  const sortField = fieldMap[sortByParam] || 'id'
+  filtered = [...filtered].sort((a, b) => {
+    const va = a[sortField]
+    const vb = b[sortField]
+    if (va === null || va === undefined || va === '') return 1
+    if (vb === null || vb === undefined || vb === '') return -1
+    let cmp = 0
+    if (typeof va === 'number' && typeof vb === 'number') {
+      cmp = va - vb
+    } else {
+      cmp = String(va).localeCompare(String(vb), 'id', { numeric: true, sensitivity: 'base' })
+    }
+    return sortDirParam === 'DESC' ? -cmp : cmp
+  })
 
   const total = filtered.length
   const totalAll = scopedMemory.length
