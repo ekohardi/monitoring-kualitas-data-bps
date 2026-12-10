@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.15] - 2026-12-10 15:40 WIB | commit: 78c09f3
+- add sort each column cek tenaga kerja (78c09f3)
+
 [1.01.14] - 2026-12-10 14:26 WIB | commit: 28c9936
 - fix grouped menu (28c9936)
 
