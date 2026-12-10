@@ -61,6 +61,55 @@ function mapRow(row: Record<string, any>, fallbackIdx = 0) {
 }
 
 let memoryStore = initialSeedTenagaKerja.map((item, idx) => mapRow({ ...item, id: idx + 1 }, idx))
+let tkColumnsEnsured = false
+
+async function ensureTkColumns() {
+  if (tkColumnsEnsured || !process.env.DATABASE_URL) return
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS konfirmasi_tenaga_kerja (
+        id SERIAL PRIMARY KEY,
+        assignment_id TEXT,
+        code_identity TEXT,
+        kec TEXT,
+        desa TEXT,
+        kategori TEXT,
+        kbli_akhir TEXT,
+        nama_usaha TEXT,
+        skala_usaha TEXT,
+        tahun_operasi TEXT,
+        tk_laki INTEGER DEFAULT 0,
+        tk_pr INTEGER DEFAULT 0,
+        total_tk_jkn INTEGER DEFAULT 0,
+        tk_laki_konfirm INTEGER,
+        tk_pr_konfirm INTEGER,
+        total_tk_konfirm INTEGER,
+        username TEXT,
+        status TEXT DEFAULT 'Belum Dicek',
+        confirmed_by TEXT,
+        confirmed_at TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `)
+    const alters = [
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek'`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_at TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP`,
+    ]
+    for (const sql of alters) {
+      await pool.query(sql).catch(() => null)
+    }
+    tkColumnsEnsured = true
+  } catch (err) {
+    console.error('ensureTkColumns error:', err)
+  }
+}
 
 export async function GET(request: Request) {
   const headers = {
@@ -85,6 +134,7 @@ export async function GET(request: Request) {
   try {
     if (process.env.DATABASE_URL) {
       await ensureTables()
+      await ensureTkColumns()
 
       const whereConditions: string[] = []
       const params: any[] = []
@@ -318,6 +368,7 @@ export async function POST(request: Request) {
 
       if (process.env.DATABASE_URL) {
         await ensureTables()
+        await ensureTkColumns()
 
         for (const rawRow of rows) {
           const r = normalizeRow(rawRow)
@@ -429,7 +480,9 @@ export async function POST(request: Request) {
 
     if (process.env.DATABASE_URL) {
       await ensureTables()
+      await ensureTkColumns()
 
+      const useAssignment = assignmentId && !String(assignmentId).startsWith('TK-')
       const updateSql = id
         ? `
           UPDATE konfirmasi_tenaga_kerja
@@ -458,7 +511,25 @@ export async function POST(request: Request) {
           RETURNING *
         `
 
-      const res = await pool.query(updateSql, [finalLk, finalPr, finalTot, finalUsername, actor, nowText, id ?? assignmentId])
+      let res = await pool.query(updateSql, [finalLk, finalPr, finalTot, finalUsername, actor, nowText, id ?? assignmentId])
+      if (res.rows.length === 0 && id && useAssignment) {
+        res = await pool.query(
+          `
+            UPDATE konfirmasi_tenaga_kerja
+            SET tk_laki_konfirm = $1,
+                tk_pr_konfirm = $2,
+                total_tk_konfirm = $3,
+                username = COALESCE(NULLIF($4, ''), username),
+                status = 'Sudah Dicek',
+                confirmed_by = $5,
+                confirmed_at = $6,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($7))
+            RETURNING *
+          `,
+          [finalLk, finalPr, finalTot, finalUsername, actor, nowText, assignmentId]
+        )
+      }
       if (res.rows.length === 0) {
         return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 })
       }
