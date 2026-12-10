@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.11] - 2026-12-10 14:08 WIB | commit: 5121218
+- fix table save to konfirmasi tenaga kerja (5121218)
+
 [1.01.10] - 2026-12-10 13:13 WIB | commit: ec69604
 - add menu check jumlah tenaga kerja (ec69604)
 
