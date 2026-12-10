@@ -11,9 +11,13 @@ function str(val: any): string {
 }
 
 function toIntOrNull(val: any): number | null {
-  if (val === undefined || val === null || String(val).trim() === '') return null
-  const n = parseInt(String(val).replace(/[^0-9-]/g, ''), 10)
-  return isNaN(n) ? null : n
+  if (val === undefined || val === null) return null
+  const s = String(val).trim()
+  if (!s || s === '-') return null
+  const num = Number(s.replace(/,/g, '.'))
+  if (!isNaN(num) && isFinite(num)) return Math.round(num)
+  const parsed = parseInt(s.replace(/[^0-9-]/g, ''), 10)
+  return isNaN(parsed) ? null : parsed
 }
 
 function mapRow(row: Record<string, any>, fallbackIdx = 0) {
@@ -93,6 +97,18 @@ async function ensureTkColumns() {
       )
     `)
     const alters = [
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS assignment_id TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS code_identity TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS kec TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS desa TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS kategori TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS kbli_akhir TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS nama_usaha TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS skala_usaha TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tahun_operasi TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki INTEGER DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr INTEGER DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_jkn INTEGER DEFAULT 0`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER`,
@@ -100,6 +116,7 @@ async function ensureTkColumns() {
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek'`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_at TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP`,
     ]
     for (const sql of alters) {
@@ -345,6 +362,9 @@ export async function POST(request: Request) {
         const tkTotK = toIntOrNull(get(['total_tk_konfirm', 'totaltkkonfirm'])) ??
           (tkLK !== null || tkPK !== null ? (tkLK ?? 0) + (tkPK ?? 0) : null)
 
+        const rawTahun = get(['tahun_operasi', 'tahunoperasi', 'tahun'])
+        const tahunOperasi = !rawTahun || rawTahun === '-' ? null : rawTahun
+
         return {
           assignment_id: get(['assignment_id', 'assignmentid']),
           code_identity: get(['code_identity', 'codeidentity', 'identity']),
@@ -354,7 +374,7 @@ export async function POST(request: Request) {
           kbli_akhir: get(['kbli_akhir', 'kbliakhir', 'kbli']),
           nama_usaha: get(['nama_usaha', 'namausaha', 'nama']),
           skala_usaha: get(['skala_usaha', 'skalausaha', 'skala']),
-          tahun_operasi: get(['tahun_operasi', 'tahunoperasi', 'tahun']),
+          tahun_operasi: tahunOperasi,
           tk_laki: tkL,
           tk_pr: tkP,
           total_tk_jkn: tkJkn,
@@ -393,7 +413,7 @@ export async function POST(request: Request) {
                 kbli_akhir = COALESCE(NULLIF($5, ''), kbli_akhir),
                 nama_usaha = COALESCE(NULLIF($6, ''), nama_usaha),
                 skala_usaha = COALESCE(NULLIF($7, ''), skala_usaha),
-                tahun_operasi = COALESCE(NULLIF($8, ''), tahun_operasi),
+                tahun_operasi = COALESCE($8, tahun_operasi),
                 tk_laki = $9,
                 tk_pr = $10,
                 total_tk_jkn = $11,
@@ -567,9 +587,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true, item: updated })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving konfirmasi_tenaga_kerja:', error)
-    return NextResponse.json({ error: 'Gagal menyimpan data Check Tenaga Kerja' }, { status: 500 })
+    return NextResponse.json({ error: error?.message || 'Gagal menyimpan data Check Tenaga Kerja' }, { status: 500 })
   }
 }
 
