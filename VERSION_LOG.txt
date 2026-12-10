@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.10] - 2026-12-10 13:13 WIB | commit: ec69604
+- add menu check jumlah tenaga kerja (ec69604)
+
 [1.01.9] - 2026-12-01 13:46 WIB | commit: dd672cd
 - fix login after add login google (dd672cd)
 
