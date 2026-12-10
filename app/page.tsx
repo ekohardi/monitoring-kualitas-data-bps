@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'progress_konfirmasi_kbli' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'progress_konfirmasi_kbli' | 'progress_tenaga_kerja' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
 
 const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
 const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
@@ -162,6 +162,7 @@ function App() {
   const [manualLoggedIn, setManualLoggedIn] = useState(false)
   const [tab, setTab] = useState<Tab>('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [progressMenuOpen, setProgressMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'Semua' | 'Belum dicek' | 'Selesai'>('Semua')
@@ -305,12 +306,17 @@ function App() {
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
     { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
     { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja', icon: Users },
-    ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI', icon: BarChart3 }] : []),
     ...(isCurrentAdmin ? [{ id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck }] : []),
-    { id: 'progress_check', label: 'Progress Check', icon: BarChart3 },
     { id: 'users', label: 'Manajemen Pengguna', icon: Users },
     { id: 'version_log', label: 'Version Log', icon: History }
   ]
+  const progressNav: Array<{ id: Tab; label: string }> = [
+    { id: 'progress_check', label: 'Progress Check' },
+    ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI' }] : []),
+    { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja' },
+  ]
+  const isProgressTab = progressNav.some(p => p.id === tab)
+  const activeLabel = nav.find(n => n.id === tab)?.label || progressNav.find(p => p.id === tab)?.label || 'Monitoring'
   const tableCols = (tab === 'kbli' || tab === 'kbli_check') ? kbliColumns : negativeColumns
 
   return (
@@ -336,6 +342,42 @@ function App() {
               </button>
             )
           })}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <button
+              type="button"
+              className={isProgressTab ? 'nav-item active' : 'nav-item'}
+              onClick={() => setProgressMenuOpen(prev => !prev)}
+              style={{ justifyContent: 'space-between' }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <BarChart3 /> Progress
+              </span>
+              <ChevronDown
+                style={{
+                  width: 16,
+                  height: 16,
+                  transition: 'transform 0.2s ease',
+                  transform: progressMenuOpen || isProgressTab ? 'rotate(180deg)' : 'rotate(0deg)',
+                }}
+              />
+            </button>
+            {(progressMenuOpen || isProgressTab) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 18 }}>
+                {progressNav.map(sub => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={tab === sub.id ? 'nav-item active' : 'nav-item'}
+                    onClick={() => { setTab(sub.id); setMobileOpen(false) }}
+                    style={{ fontSize: 12.5, padding: '8px 12px' }}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item"><Settings /> Pengaturan</button>
@@ -345,7 +387,7 @@ function App() {
       <div className="main-area">
         <header>
           <button className="menu-btn" onClick={() => setMobileOpen(true)} title="Buka menu navigasi" aria-label="Buka menu navigasi"><Menu /></button>
-          <div className="crumb">Monitoring <span>/</span> <strong>{nav.find(n => n.id === tab)?.label}</strong></div>
+          <div className="crumb">Monitoring <span>/</span> {isProgressTab ? <><span>Progress</span> <span>/</span> </> : null}<strong>{activeLabel}</strong></div>
           <div className="header-actions">
             <button className="icon-button" aria-label="Pencarian"><Search /></button>
             <div className="profile-wrapper" style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
@@ -440,6 +482,8 @@ function App() {
             <CheckTenagaKerjaPage currentUser={currentUser} />
           ) : tab === 'progress_konfirmasi_kbli' && isCurrentAdmin ? (
             <ProgressKonfirmasiKbliPage currentUser={currentUser} />
+          ) : tab === 'progress_tenaga_kerja' ? (
+            <ProgressTenagaKerjaPage />
           ) : tab === 'aktivasi_akun' && isCurrentAdmin ? (
             <AktivasiAkunPage currentUser={currentUser} />
           ) : tab === 'version_log' ? (
@@ -4896,10 +4940,15 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     return () => clearTimeout(timer)
   }, [searchInput])
 
+  const isAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
+  const loginUser = String(currentUser?.username || '')
+  const loginName = String(currentUser?.name || '')
+  const loginRole = String(currentUser?.role || '')
+
   const loadData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
-      const url = `/api/check-tenaga-kerja?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kec=${encodeURIComponent(kecFilter === 'Semua' ? '' : kecFilter)}&kategori=${encodeURIComponent(kategoriFilter === 'Semua' ? '' : kategoriFilter)}&skala=${encodeURIComponent(skalaFilter === 'Semua' ? '' : skalaFilter)}&status=${encodeURIComponent(statusFilter === 'Semua' ? '' : statusFilter)}&username=${encodeURIComponent(usernameFilter === 'Semua' ? '' : usernameFilter)}&_t=${Date.now()}`
+      const url = `/api/check-tenaga-kerja?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kec=${encodeURIComponent(kecFilter === 'Semua' ? '' : kecFilter)}&kategori=${encodeURIComponent(kategoriFilter === 'Semua' ? '' : kategoriFilter)}&skala=${encodeURIComponent(skalaFilter === 'Semua' ? '' : skalaFilter)}&status=${encodeURIComponent(statusFilter === 'Semua' ? '' : statusFilter)}&username=${encodeURIComponent(usernameFilter === 'Semua' ? '' : usernameFilter)}&loginUser=${encodeURIComponent(loginUser)}&loginName=${encodeURIComponent(loginName)}&loginRole=${encodeURIComponent(loginRole)}&_t=${Date.now()}`
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
@@ -4919,7 +4968,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     } finally {
       if (showSpinner) setLoading(false)
     }
-  }, [page, pageSize, debouncedQuery, kecFilter, kategoriFilter, skalaFilter, statusFilter, usernameFilter])
+  }, [page, pageSize, debouncedQuery, kecFilter, kategoriFilter, skalaFilter, statusFilter, usernameFilter, loginUser, loginName, loginRole])
 
   useEffect(() => {
     loadData(true)
@@ -5081,25 +5130,44 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
       <div className="page-heading">
         <div>
           <p className="eyebrow blue">VERIFIKASI TENAGA KERJA</p>
-          <h1>Check Tenaga Kerja</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>Check Tenaga Kerja</h1>
+            <span
+              style={{
+                background: isAdmin ? '#f0fdf4' : '#eff6ff',
+                color: isAdmin ? '#166534' : '#1d4ed8',
+                border: isAdmin ? '1px solid #bbf7d0' : '1px solid #bfdbfe',
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: 999,
+              }}
+            >
+              {isAdmin ? 'Admin: Semua Data' : `Filter User: ${loginUser || loginName || '-'}`}
+            </span>
+          </div>
           <p className="muted">Pengecekan jumlah tenaga kerja JKN dan input konfirmasi (tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm) per usaha.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="outline" onClick={downloadTkTemplate}>
-            <Download style={{ width: 15, height: 15 }} /> Template CSV
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              setImportError('')
-              setImportRows([])
-              setImportFileName('')
-              setImportHeaders([])
-              setImportOpen(true)
-            }}
-          >
-            <Upload style={{ width: 15, height: 15 }} /> Import CSV
-          </button>
+          {isAdmin && (
+            <>
+              <button className="outline" onClick={downloadTkTemplate}>
+                <Download style={{ width: 15, height: 15 }} /> Template CSV
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setImportError('')
+                  setImportRows([])
+                  setImportFileName('')
+                  setImportHeaders([])
+                  setImportOpen(true)
+                }}
+              >
+                <Upload style={{ width: 15, height: 15 }} /> Import CSV
+              </button>
+            </>
+          )}
           <button className="outline" onClick={() => loadData(true)} disabled={loading}>
             <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
           </button>
@@ -5154,7 +5222,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             <option value="Belum Dicek">Belum Dicek</option>
             <option value="Sudah Dicek">Sudah Dicek</option>
           </select>
-          {usernameList.length > 0 && (
+          {isAdmin && usernameList.length > 0 && (
             <select value={usernameFilter} onChange={e => { setUsernameFilter(e.target.value); setPage(1) }}>
               <option value="Semua">Semua User</option>
               {usernameList.map(u => <option key={u} value={u}>{u}</option>)}
@@ -5360,6 +5428,216 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
           </div>
         </div>
       )}
+    </>
+  )
+}
+
+function ProgressTenagaKerjaPage() {
+  const [rows, setRows] = useState<PegawaiKonfirmasiRow[]>([])
+  const [summary, setSummary] = useState({
+    totalPegawai: 0,
+    totalTarget: 0,
+    totalProgress: 0,
+    totalSisa: 0,
+    totalPersentase: 0,
+  })
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [error, setError] = useState('')
+
+  const loadProgress = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/check-tenaga-kerja/progress?_t=${Date.now()}`, { cache: 'no-store' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(json?.error || 'Gagal memuat progress check tenaga kerja.')
+        setRows([])
+        return
+      }
+      setRows(Array.isArray(json?.data) ? json.data : [])
+      if (json?.summary) {
+        setSummary(json.summary)
+      }
+    } catch (err) {
+      console.error('Failed to load progress tenaga kerja:', err)
+      setError('Terjadi kesalahan saat memuat progress check tenaga kerja.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadProgress()
+  }, [loadProgress])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter(r =>
+      [r.fullName, r.userName, r.role, r.bidang].some(v => (v || '').toLowerCase().includes(q))
+    )
+  }, [rows, search])
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">MONITORING PROGRESS</p>
+          <h1>Progress Check Tenaga Kerja</h1>
+          <p className="muted">Rekapitulasi target, progress, sisa, dan persentase pengecekan tenaga kerja seluruh pegawai.</p>
+        </div>
+        <button className="outline" onClick={loadProgress} disabled={loading}>
+          <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+        </button>
+      </div>
+
+      {error && (
+        <div style={{ marginBottom: 14, padding: '12px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Pegawai</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalPegawai}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Target</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalTarget}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Total Progress</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>{summary.totalProgress}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Total Sisa</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{summary.totalSisa}</div>
+        </div>
+        <div className="panel" style={{ padding: '14px 16px' }}>
+          <div style={{ fontSize: 12, color: '#0284c7', fontWeight: 600 }}>Persentase Total</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#0284c7', marginTop: 4 }}>{summary.totalPersentase}%</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar">
+          <div className="search-box" style={{ flex: '1 1 280px' }}>
+            <Search />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Cari nama pegawai, username, atau bidang..."
+            />
+          </div>
+        </div>
+
+        <div className="table-scroll" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', width: 56 }}>No</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Pegawai</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Target</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Progress</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Sisa</th>
+                <th style={{ padding: '12px 14px', fontWeight: 700, color: '#475569', minWidth: 190 }}>Persentase</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Memuat data progress tenaga kerja...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Tidak ada data pegawai yang ditemukan.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row, idx) => {
+                  const pctColor =
+                    row.persentase >= 100
+                      ? '#059669'
+                      : row.persentase >= 50
+                      ? '#0284c7'
+                      : '#d97706'
+                  return (
+                    <tr key={row.key} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px 14px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{row.fullName}</div>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>
+                          @{row.userName}
+                          {row.bidang && row.bidang !== '-' ? ` • ${row.bidang}` : ''}
+                          {row.role && row.role !== '-' ? ` • ${row.role}` : ''}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>
+                        {row.target}
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: '#059669' }}>
+                        {row.progress}
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700, color: row.sisa > 0 ? '#d97706' : '#64748b' }}>
+                        {row.sisa}
+                      </td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${Math.min(100, Math.max(0, row.persentase))}%`,
+                                height: '100%',
+                                background: pctColor,
+                                borderRadius: 999,
+                                transition: 'width 0.25s ease',
+                              }}
+                            />
+                          </div>
+                          <span style={{ minWidth: 52, textAlign: 'right', fontWeight: 800, color: pctColor }}>
+                            {row.persentase}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+            {!loading && filtered.length > 0 && (
+              <tfoot>
+                <tr style={{ background: '#f8fafc', borderTop: '2px solid #cbd5e1', fontWeight: 800 }}>
+                  <td colSpan={2} style={{ padding: '12px 14px', color: '#0f172a' }}>
+                    Total ({filtered.length} pegawai)
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#0f172a' }}>
+                    {filtered.reduce((s, r) => s + r.target, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#059669' }}>
+                    {filtered.reduce((s, r) => s + r.progress, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#d97706' }}>
+                    {filtered.reduce((s, r) => s + r.sisa, 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#0284c7' }}>
+                    {(() => {
+                      const t = filtered.reduce((s, r) => s + r.target, 0)
+                      const p = filtered.reduce((s, r) => s + r.progress, 0)
+                      return t > 0 ? `${Math.round((p / t) * 1000) / 10}%` : '0%'
+                    })()}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </section>
     </>
   )
 }

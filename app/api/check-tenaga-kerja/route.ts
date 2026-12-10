@@ -1,3 +1,4 @@
+import { auth } from '@/lib/auth'
 import { pool } from '@/lib/db'
 import { ensureTables, initialSeedTenagaKerja } from '@/lib/db/ensure-tables'
 import { NextResponse } from 'next/server'
@@ -149,13 +150,34 @@ export async function GET(request: Request) {
   const usernameParam = (searchParams.get('username') || '').trim()
   const offset = (page - 1) * pageSize
 
+  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
+  const sessionUser = session?.user as Record<string, any> | undefined
+  const resolvedRole = str(sessionUser?.role) || str(searchParams.get('loginRole'))
+  const resolvedUsername = str(sessionUser?.username) || str(searchParams.get('loginUser'))
+  const resolvedName = str(sessionUser?.name) || str(searchParams.get('loginName'))
+  const isAdmin = resolvedRole.toLowerCase().includes('admin')
+  const primaryUser = resolvedUsername || resolvedName
+  const userKeys = primaryUser ? [primaryUser.toLowerCase()] : []
+
   try {
     if (process.env.DATABASE_URL) {
       await ensureTables()
       await ensureTkColumns()
 
-      const whereConditions: string[] = []
-      const params: any[] = []
+      const baseConditions: string[] = []
+      const baseParams: any[] = []
+
+      if (!isAdmin) {
+        if (userKeys.length > 0) {
+          baseParams.push(userKeys)
+          baseConditions.push(`LOWER(TRIM(COALESCE(username, ''))) = ANY($${baseParams.length}::text[])`)
+        } else {
+          baseConditions.push('1 = 0')
+        }
+      }
+
+      const whereConditions: string[] = [...baseConditions]
+      const params: any[] = [...baseParams]
 
       if (search) {
         params.push(`%${search}%`)
@@ -212,6 +234,7 @@ export async function GET(request: Request) {
         }
       }
 
+      const baseWhereClause = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : ''
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
 
       const countSql = `SELECT COUNT(*) AS total FROM konfirmasi_tenaga_kerja ${whereClause}`
@@ -225,11 +248,12 @@ export async function GET(request: Request) {
                OR COALESCE(status, '') ILIKE '%sudah%'
           ) AS sudah_count
         FROM konfirmasi_tenaga_kerja
+        ${baseWhereClause}
       `
-      const kecSql = `SELECT DISTINCT TRIM(kec) AS v FROM konfirmasi_tenaga_kerja WHERE kec IS NOT NULL AND TRIM(kec) != '' AND TRIM(kec) != '-' ORDER BY v ASC`
-      const katSql = `SELECT DISTINCT TRIM(kategori) AS v FROM konfirmasi_tenaga_kerja WHERE kategori IS NOT NULL AND TRIM(kategori) != '' AND TRIM(kategori) != '-' ORDER BY v ASC`
-      const skalaSql = `SELECT DISTINCT TRIM(skala_usaha) AS v FROM konfirmasi_tenaga_kerja WHERE skala_usaha IS NOT NULL AND TRIM(skala_usaha) != '' AND TRIM(skala_usaha) != '-' ORDER BY v ASC`
-      const userSql = `SELECT DISTINCT TRIM(username) AS v FROM konfirmasi_tenaga_kerja WHERE username IS NOT NULL AND TRIM(username) != '' AND TRIM(username) != '-' ORDER BY v ASC`
+      const kecSql = `SELECT DISTINCT TRIM(kec) AS v FROM konfirmasi_tenaga_kerja ${baseWhereClause ? `${baseWhereClause} AND` : 'WHERE'} kec IS NOT NULL AND TRIM(kec) != '' AND TRIM(kec) != '-' ORDER BY v ASC`
+      const katSql = `SELECT DISTINCT TRIM(kategori) AS v FROM konfirmasi_tenaga_kerja ${baseWhereClause ? `${baseWhereClause} AND` : 'WHERE'} kategori IS NOT NULL AND TRIM(kategori) != '' AND TRIM(kategori) != '-' ORDER BY v ASC`
+      const skalaSql = `SELECT DISTINCT TRIM(skala_usaha) AS v FROM konfirmasi_tenaga_kerja ${baseWhereClause ? `${baseWhereClause} AND` : 'WHERE'} skala_usaha IS NOT NULL AND TRIM(skala_usaha) != '' AND TRIM(skala_usaha) != '-' ORDER BY v ASC`
+      const userSql = `SELECT DISTINCT TRIM(username) AS v FROM konfirmasi_tenaga_kerja ${baseWhereClause ? `${baseWhereClause} AND` : 'WHERE'} username IS NOT NULL AND TRIM(username) != '' AND TRIM(username) != '-' ORDER BY v ASC`
       const dataSql = `
         SELECT *
         FROM konfirmasi_tenaga_kerja
@@ -240,11 +264,11 @@ export async function GET(request: Request) {
 
       const [countRes, statsRes, kecRes, katRes, skalaRes, userRes, dataRes] = await Promise.all([
         pool.query(countSql, params).catch(() => ({ rows: [{ total: '0' }] })),
-        pool.query(statsSql).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
-        pool.query(kecSql).catch(() => ({ rows: [] })),
-        pool.query(katSql).catch(() => ({ rows: [] })),
-        pool.query(skalaSql).catch(() => ({ rows: [] })),
-        pool.query(userSql).catch(() => ({ rows: [] })),
+        pool.query(statsSql, baseParams).catch(() => ({ rows: [{ total_all: '0', sudah_count: '0' }] })),
+        pool.query(kecSql, baseParams).catch(() => ({ rows: [] })),
+        pool.query(katSql, baseParams).catch(() => ({ rows: [] })),
+        pool.query(skalaSql, baseParams).catch(() => ({ rows: [] })),
+        pool.query(userSql, baseParams).catch(() => ({ rows: [] })),
         pool.query(dataSql, [...params, pageSize, offset]).catch(() => ({ rows: [] })),
       ])
 
@@ -268,6 +292,8 @@ export async function GET(request: Request) {
           kategoriList: katRes.rows.map((r: any) => r.v).filter(Boolean),
           skalaList: skalaRes.rows.map((r: any) => r.v).filter(Boolean),
           usernameList: userRes.rows.map((r: any) => r.v).filter(Boolean),
+          isAdmin,
+          scopedUser: isAdmin ? null : (primaryUser || null),
         },
         { headers }
       )
@@ -277,7 +303,13 @@ export async function GET(request: Request) {
   }
 
   // Fallback in-memory response
-  let filtered = memoryStore
+  const scopedMemory = isAdmin
+    ? memoryStore
+    : userKeys.length > 0
+      ? memoryStore.filter(item => userKeys.includes((item.username || '').trim().toLowerCase()))
+      : []
+
+  let filtered = scopedMemory
   if (search) {
     const q = search.toLowerCase()
     filtered = filtered.filter(item =>
@@ -304,8 +336,8 @@ export async function GET(request: Request) {
   }
 
   const total = filtered.length
-  const totalAll = memoryStore.length
-  const sudahCount = memoryStore.filter(i => i.isConfirmed).length
+  const totalAll = scopedMemory.length
+  const sudahCount = scopedMemory.filter(i => i.isConfirmed).length
   const belumCount = Math.max(0, totalAll - sudahCount)
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
@@ -319,10 +351,12 @@ export async function GET(request: Request) {
       page,
       pageSize,
       totalPages,
-      kecList: Array.from(new Set(memoryStore.map(i => i.kec).filter(v => v && v !== '-'))).sort(),
-      kategoriList: Array.from(new Set(memoryStore.map(i => i.kategori).filter(v => v && v !== '-'))).sort(),
-      skalaList: Array.from(new Set(memoryStore.map(i => i.skalaUsaha).filter(v => v && v !== '-'))).sort(),
-      usernameList: Array.from(new Set(memoryStore.map(i => i.username).filter(v => v && v !== '-'))).sort(),
+      kecList: Array.from(new Set(scopedMemory.map(i => i.kec).filter(v => v && v !== '-'))).sort(),
+      kategoriList: Array.from(new Set(scopedMemory.map(i => i.kategori).filter(v => v && v !== '-'))).sort(),
+      skalaList: Array.from(new Set(scopedMemory.map(i => i.skalaUsaha).filter(v => v && v !== '-'))).sort(),
+      usernameList: Array.from(new Set(scopedMemory.map(i => i.username).filter(v => v && v !== '-'))).sort(),
+      isAdmin,
+      scopedUser: isAdmin ? null : (primaryUser || null),
     },
     { headers }
   )
