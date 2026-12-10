@@ -97,6 +97,7 @@ async function ensureTkColumns() {
       )
     `)
     const alters = [
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS id SERIAL`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS assignment_id TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS code_identity TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS kec TEXT`,
@@ -394,16 +395,16 @@ export async function POST(request: Request) {
           const r = normalizeRow(rawRow)
           if (!r.assignment_id && !r.code_identity && !r.nama_usaha) continue
 
-          let existingId: number | null = null
+          let hasExisting = false
           if (r.assignment_id) {
             const existRes = await pool.query(
-              `SELECT id FROM konfirmasi_tenaga_kerja WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($1)) LIMIT 1`,
+              `SELECT 1 FROM konfirmasi_tenaga_kerja WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($1)) LIMIT 1`,
               [r.assignment_id]
             )
-            if (existRes.rows.length > 0) existingId = existRes.rows[0].id
+            hasExisting = existRes.rows.length > 0
           }
 
-          if (existingId !== null) {
+          if (hasExisting) {
             await pool.query(
               `UPDATE konfirmasi_tenaga_kerja SET
                 code_identity = COALESCE(NULLIF($1, ''), code_identity),
@@ -422,11 +423,11 @@ export async function POST(request: Request) {
                 total_tk_konfirm = COALESCE($14, total_tk_konfirm),
                 username = COALESCE(NULLIF($15, ''), username),
                 updated_at = CURRENT_TIMESTAMP
-              WHERE id = $16`,
+              WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($16))`,
               [
                 r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir, r.nama_usaha,
                 r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
-                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, existingId,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, r.assignment_id,
               ]
             )
             updatedCount++
