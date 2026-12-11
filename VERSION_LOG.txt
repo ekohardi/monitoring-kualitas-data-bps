@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.16] - 2026-12-11 11:04 WIB | commit: 73b90ac
+- add column pendapatan dan upah (73b90ac)
+
 [1.01.15] - 2026-12-10 15:40 WIB | commit: 78c09f3
 - add sort each column cek tenaga kerja (78c09f3)
 
