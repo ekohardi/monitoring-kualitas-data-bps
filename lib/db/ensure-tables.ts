@@ -328,6 +328,8 @@ export const initialSeedTenagaKerja = [
     tk_laki_konfirm: null,
     tk_pr_konfirm: null,
     total_tk_konfirm: null,
+    pendapatan: '15000000',
+    gaji: '4500000',
     username: 'dwi.santoso',
     status: 'Belum Dicek',
     confirmed_by: '',
@@ -349,6 +351,8 @@ export const initialSeedTenagaKerja = [
     tk_laki_konfirm: 4,
     tk_pr_konfirm: 7,
     total_tk_konfirm: 11,
+    pendapatan: '42000000',
+    gaji: '16500000',
     username: 'admin',
     status: 'Sudah Dicek',
     confirmed_by: 'Admin Rina',
@@ -532,6 +536,8 @@ export async function ensureTables() {
         tk_laki_konfirm INTEGER,
         tk_pr_konfirm INTEGER,
         total_tk_konfirm INTEGER,
+        pendapatan TEXT,
+        gaji TEXT,
         username TEXT,
         status TEXT DEFAULT 'Belum Dicek',
         confirmed_by TEXT,
@@ -544,6 +550,8 @@ export async function ensureTables() {
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS pendapatan TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS gaji TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek';
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT;
@@ -665,12 +673,12 @@ export async function ensureTables() {
           INSERT INTO konfirmasi_tenaga_kerja (
             assignment_id, code_identity, kec, desa, kategori, kbli_akhir,
             nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn,
-            tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, username, status, confirmed_by, confirmed_at
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+            tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, pendapatan, gaji, username, status, confirmed_by, confirmed_at
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
         `, [
           tk.assignment_id, tk.code_identity, tk.kec, tk.desa, tk.kategori, tk.kbli_akhir,
           tk.nama_usaha, tk.skala_usaha, tk.tahun_operasi, tk.tk_laki, tk.tk_pr, tk.total_tk_jkn,
-          tk.tk_laki_konfirm, tk.tk_pr_konfirm, tk.total_tk_konfirm, (tk as any).username || '', tk.status, tk.confirmed_by, tk.confirmed_at
+          tk.tk_laki_konfirm, tk.tk_pr_konfirm, tk.total_tk_konfirm, (tk as any).pendapatan || '', (tk as any).gaji || '', (tk as any).username || '', tk.status, tk.confirmed_by, tk.confirmed_at
         ]).catch(() => null)
       }
     }

@@ -57,6 +57,8 @@ function mapRow(row: Record<string, any>, fallbackIdx = 0) {
     tkLakiKonfirm,
     tkPrKonfirm,
     totalTkKonfirm,
+    pendapatan: str(row.pendapatan),
+    gaji: str(row.gaji),
     username: str(row.username),
     status: isConfirmed ? 'Sudah Dicek' : 'Belum Dicek',
     isConfirmed,
@@ -89,6 +91,8 @@ async function ensureTkColumns() {
         tk_laki_konfirm INTEGER,
         tk_pr_konfirm INTEGER,
         total_tk_konfirm INTEGER,
+        pendapatan TEXT,
+        gaji TEXT,
         username TEXT,
         status TEXT DEFAULT 'Belum Dicek',
         confirmed_by TEXT,
@@ -114,6 +118,8 @@ async function ensureTkColumns() {
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS pendapatan TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS gaji TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek'`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT`,
@@ -169,6 +175,8 @@ export async function GET(request: Request) {
     tk_laki_konfirm: 'tk_laki_konfirm',
     tk_pr_konfirm: 'tk_pr_konfirm',
     total_tk_konfirm: 'total_tk_konfirm',
+    pendapatan: 'pendapatan',
+    gaji: 'gaji',
     username: 'username',
     status: `(CASE WHEN tk_laki_konfirm IS NOT NULL OR tk_pr_konfirm IS NOT NULL OR total_tk_konfirm IS NOT NULL OR COALESCE(status, '') ILIKE '%sudah%' THEN 1 ELSE 0 END)`,
   }
@@ -376,6 +384,8 @@ export async function GET(request: Request) {
     tk_laki_konfirm: 'tkLakiKonfirm',
     tk_pr_konfirm: 'tkPrKonfirm',
     total_tk_konfirm: 'totalTkKonfirm',
+    pendapatan: 'pendapatan',
+    gaji: 'gaji',
     username: 'username',
     status: 'status',
   }
@@ -424,7 +434,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { action, rows, id, assignmentId, tkLakiKonfirm, tkPrKonfirm, totalTkKonfirm, username, confirmedBy } = body || {}
+    const { action, rows, id, assignmentId, tkLakiKonfirm, tkPrKonfirm, totalTkKonfirm, pendapatan, gaji, username, confirmedBy } = body || {}
 
     if (action === 'import' && Array.isArray(rows)) {
       let importedCount = 0
@@ -475,6 +485,8 @@ export async function POST(request: Request) {
           tk_laki_konfirm: tkLK,
           tk_pr_konfirm: tkPK,
           total_tk_konfirm: tkTotK,
+          pendapatan: get(['pendapatan', 'omzet', 'revenue']),
+          gaji: get(['gaji', 'salary', 'upah']),
           username: get(['username', 'user_name', 'user']),
           status: tkLK !== null || tkPK !== null || tkTotK !== null ? 'Sudah Dicek' : 'Belum Dicek',
         }
@@ -514,13 +526,15 @@ export async function POST(request: Request) {
                 tk_laki_konfirm = COALESCE($12, tk_laki_konfirm),
                 tk_pr_konfirm = COALESCE($13, tk_pr_konfirm),
                 total_tk_konfirm = COALESCE($14, total_tk_konfirm),
-                username = COALESCE(NULLIF($15, ''), username),
+                pendapatan = COALESCE(NULLIF($15, ''), pendapatan),
+                gaji = COALESCE(NULLIF($16, ''), gaji),
+                username = COALESCE(NULLIF($17, ''), username),
                 updated_at = CURRENT_TIMESTAMP
-              WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($16))`,
+              WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($18))`,
               [
                 r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir, r.nama_usaha,
                 r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
-                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, r.assignment_id,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.pendapatan, r.gaji, r.username, r.assignment_id,
               ]
             )
             updatedCount++
@@ -529,12 +543,12 @@ export async function POST(request: Request) {
               `INSERT INTO konfirmasi_tenaga_kerja (
                 assignment_id, code_identity, kec, desa, kategori, kbli_akhir,
                 nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn,
-                tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, username, status
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+                tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, pendapatan, gaji, username, status
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
               [
                 r.assignment_id, r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir,
                 r.nama_usaha, r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
-                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.username, r.status,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.pendapatan, r.gaji, r.username, r.status,
               ]
             )
             createdCount++
@@ -582,6 +596,8 @@ export async function POST(request: Request) {
     const finalLk = lk ?? 0
     const finalPr = pr ?? 0
     const finalTot = tot
+    const finalPendapatan = str(pendapatan)
+    const finalGaji = str(gaji)
     const actor = str(confirmedBy) || 'Petugas'
     const finalUsername = str(username)
     const nowText = new Date().toLocaleString('id-ID', {
@@ -603,12 +619,14 @@ export async function POST(request: Request) {
           SET tk_laki_konfirm = $1,
               tk_pr_konfirm = $2,
               total_tk_konfirm = $3,
-              username = COALESCE(NULLIF($4, ''), username),
+              pendapatan = COALESCE(NULLIF($4, ''), pendapatan),
+              gaji = COALESCE(NULLIF($5, ''), gaji),
+              username = COALESCE(NULLIF($6, ''), username),
               status = 'Sudah Dicek',
-              confirmed_by = $5,
-              confirmed_at = $6,
+              confirmed_by = $7,
+              confirmed_at = $8,
               updated_at = CURRENT_TIMESTAMP
-          WHERE id = $7
+          WHERE id = $9
           RETURNING *
         `
         : `
@@ -616,16 +634,18 @@ export async function POST(request: Request) {
           SET tk_laki_konfirm = $1,
               tk_pr_konfirm = $2,
               total_tk_konfirm = $3,
-              username = COALESCE(NULLIF($4, ''), username),
+              pendapatan = COALESCE(NULLIF($4, ''), pendapatan),
+              gaji = COALESCE(NULLIF($5, ''), gaji),
+              username = COALESCE(NULLIF($6, ''), username),
               status = 'Sudah Dicek',
-              confirmed_by = $5,
-              confirmed_at = $6,
+              confirmed_by = $7,
+              confirmed_at = $8,
               updated_at = CURRENT_TIMESTAMP
-          WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($7))
+          WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($9))
           RETURNING *
         `
 
-      let res = await pool.query(updateSql, [finalLk, finalPr, finalTot, finalUsername, actor, nowText, id ?? assignmentId])
+      let res = await pool.query(updateSql, [finalLk, finalPr, finalTot, finalPendapatan, finalGaji, finalUsername, actor, nowText, id ?? assignmentId])
       if (res.rows.length === 0 && id && useAssignment) {
         res = await pool.query(
           `
@@ -633,15 +653,17 @@ export async function POST(request: Request) {
             SET tk_laki_konfirm = $1,
                 tk_pr_konfirm = $2,
                 total_tk_konfirm = $3,
-                username = COALESCE(NULLIF($4, ''), username),
+                pendapatan = COALESCE(NULLIF($4, ''), pendapatan),
+                gaji = COALESCE(NULLIF($5, ''), gaji),
+                username = COALESCE(NULLIF($6, ''), username),
                 status = 'Sudah Dicek',
-                confirmed_by = $5,
-                confirmed_at = $6,
+                confirmed_by = $7,
+                confirmed_at = $8,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($7))
+            WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($9))
             RETURNING *
           `,
-          [finalLk, finalPr, finalTot, finalUsername, actor, nowText, assignmentId]
+          [finalLk, finalPr, finalTot, finalPendapatan, finalGaji, finalUsername, actor, nowText, assignmentId]
         )
       }
       if (res.rows.length === 0) {
@@ -667,6 +689,8 @@ export async function POST(request: Request) {
         tkLakiKonfirm: finalLk,
         tkPrKonfirm: finalPr,
         totalTkKonfirm: finalTot,
+        pendapatan: finalPendapatan || r.pendapatan,
+        gaji: finalGaji || r.gaji,
         username: finalUsername || r.username,
         status: 'Sudah Dicek',
         isConfirmed: true,

@@ -4893,6 +4893,8 @@ type CheckTenagaKerjaRecord = {
   tkLakiKonfirm: number | null
   tkPrKonfirm: number | null
   totalTkKonfirm: number | null
+  pendapatan: string
+  gaji: string
   username: string
   status: string
   isConfirmed: boolean
@@ -4923,7 +4925,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const [sudahCount, setSudahCount] = useState(0)
   const [belumCount, setBelumCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
-  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string }>>({})
+  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string; pendapatan: string; gaji: string }>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [toast, setToast] = useState('')
   const [importOpen, setImportOpen] = useState(false)
@@ -5015,16 +5017,20 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
       lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
       pr: item.tkPrKonfirm !== null ? String(item.tkPrKonfirm) : '',
       tot: item.totalTkKonfirm !== null ? String(item.totalTkKonfirm) : '',
+      pendapatan: item.pendapatan || '',
+      gaji: item.gaji || '',
     }
   }
 
-  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot', val: string) {
-    const clean = val.replace(/[^0-9]/g, '')
+  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot' | 'pendapatan' | 'gaji', val: string) {
+    const clean = field === 'pendapatan' || field === 'gaji' ? val : val.replace(/[^0-9]/g, '')
     setDrafts(prev => {
       const cur = prev[item.id] || {
         lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
         pr: item.tkPrKonfirm !== null ? String(item.tkPrKonfirm) : '',
         tot: item.totalTkKonfirm !== null ? String(item.totalTkKonfirm) : '',
+        pendapatan: item.pendapatan || '',
+        gaji: item.gaji || '',
       }
       const next = { ...cur, [field]: clean }
       if (field === 'lk' || field === 'pr') {
@@ -5054,6 +5060,8 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
           tkLakiKonfirm: d.lk === '' ? 0 : parseInt(d.lk, 10),
           tkPrKonfirm: d.pr === '' ? 0 : parseInt(d.pr, 10),
           totalTkKonfirm: d.tot === '' ? (parseInt(d.lk || '0', 10) + parseInt(d.pr || '0', 10)) : parseInt(d.tot, 10),
+          pendapatan: d.pendapatan,
+          gaji: d.gaji,
           username: item.username || currentUser?.username || '',
           confirmedBy,
         }),
@@ -5084,11 +5092,11 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     const headers = [
       'assignment_id', 'code_identity', 'KEC', 'DESA', 'kategori', 'kbli_akhir',
       'nama_usaha', 'skala_usaha', 'tahun_operasi', 'tk_laki', 'tk_pr', 'total_tk_jkn',
-      'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'username',
+      'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'pendapatan', 'gaji', 'username',
     ]
     const sample = [
       'TBN-TK-010', '3523010010', 'Bancar', 'Bulu Meduro', 'G', '47111',
-      'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', 'dwi.santoso',
+      'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', '15000000', '4500000', 'dwi.santoso',
     ]
     const csvContent = `${headers.join(',')}\n${sample.map(v => `"${v}"`).join(',')}\n`
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -5291,6 +5299,8 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                 {renderSortHeader('tk_laki_konfirm', 'tk_laki_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('tk_pr_konfirm', 'tk_pr_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('total_tk_konfirm', 'total_tk_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('pendapatan', 'pendapatan', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('gaji', 'gaji', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('username', 'username')}
                 {renderSortHeader('status', 'Status / Aksi')}
               </tr>
@@ -5298,13 +5308,13 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={18} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={20} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Memuat data Check Tenaga Kerja...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={18} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={20} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Tidak ada data pada tabel <code>konfirmasi_tenaga_kerja</code>.
                   </td>
                 </tr>
@@ -5364,6 +5374,24 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                           style={{ width: 74, padding: '5px 7px', borderRadius: 6, border: '1px solid #93c5fd', background: '#fff', textAlign: 'right', fontWeight: 700, fontSize: 12.5 }}
                         />
                       </td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          value={d.pendapatan}
+                          onChange={e => updateDraft(item, 'pendapatan', e.target.value)}
+                          placeholder="0"
+                          style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                        />
+                      </td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          value={d.gaji}
+                          onChange={e => updateDraft(item, 'gaji', e.target.value)}
+                          placeholder="0"
+                          style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                        />
+                      </td>
                       <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
                         {item.username || '-'}
                       </td>
@@ -5419,7 +5447,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                Unggah file CSV berisi kolom <code>assignment_id, code_identity, KEC, DESA, kategori, kbli_akhir, nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn, username</code>.
+                Unggah file CSV berisi kolom <code>assignment_id, code_identity, KEC, DESA, kategori, kbli_akhir, nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn, pendapatan, gaji, username</code>.
               </p>
               <input
                 type="file"
