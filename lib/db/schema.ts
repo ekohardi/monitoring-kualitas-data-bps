@@ -171,6 +171,8 @@ export const konfirmasiTenagaKerja = pgTable('konfirmasi_tenaga_kerja', {
   tkLakiKonfirm: integer('tk_laki_konfirm'),
   tkPrKonfirm: integer('tk_pr_konfirm'),
   totalTkKonfirm: integer('total_tk_konfirm'),
+  tkDibayar: integer('tk_dibayar'),
+  tkTdkDibayar: integer('tk_tdk_dibayar'),
   pendapatan: text('pendapatan'),
   gaji: text('gaji'),
   username: text('username'),

@@ -536,6 +536,8 @@ export async function ensureTables() {
         tk_laki_konfirm INTEGER,
         tk_pr_konfirm INTEGER,
         total_tk_konfirm INTEGER,
+        tk_dibayar INTEGER,
+        tk_tdk_dibayar INTEGER,
         pendapatan TEXT,
         gaji TEXT,
         username TEXT,
@@ -550,6 +552,8 @@ export async function ensureTables() {
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_laki_konfirm INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_pr_konfirm INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_tk_konfirm INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_dibayar INTEGER;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_tdk_dibayar INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS pendapatan TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS gaji TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT;
