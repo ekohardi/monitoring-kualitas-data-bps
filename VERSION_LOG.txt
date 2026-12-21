@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.19] - 2026-12-21 10:15 WIB | commit: f739568
+- add user access to certain menu (f739568)
+
 [1.01.18] - 2026-12-21 09:50 WIB | commit: bf55c93
 - add menu seleksi mitra (bf55c93)
 
