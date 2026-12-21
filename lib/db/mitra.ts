@@ -37,6 +37,34 @@ export async function getMitraDb(): Promise<{ pool: Pool; isBooleanCols: boolean
         )
       `)
 
+      await mainPool.query(`
+        DO $$
+        DECLARE
+          c RECORD;
+          idx RECORD;
+        BEGIN
+          FOR c IN
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'seleksi_mitra'::regclass
+              AND contype = 'u'
+              AND pg_get_constraintdef(oid) ILIKE '%(nik)%'
+          LOOP
+            EXECUTE format('ALTER TABLE seleksi_mitra DROP CONSTRAINT IF EXISTS %I', c.conname);
+          END LOOP;
+
+          FOR idx IN
+            SELECT indexname
+            FROM pg_indexes
+            WHERE tablename = 'seleksi_mitra'
+              AND indexdef ILIKE '%UNIQUE%'
+              AND indexdef ILIKE '%(nik)%'
+          LOOP
+            EXECUTE format('DROP INDEX IF EXISTS %I', idx.indexname);
+          END LOOP;
+        END $$;
+      `).catch(() => null)
+
       const colRes = await mainPool.query(`
         SELECT data_type
         FROM information_schema.columns

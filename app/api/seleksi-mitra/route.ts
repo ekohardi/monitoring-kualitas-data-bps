@@ -280,8 +280,7 @@ export async function POST(request: Request) {
               nama_lengkap, nik, provinsi, kabupaten_kota, kecamatan, desa_kelurahan,
               detail_alamat, email, no_telepon, status_roster, status_undangan,
               status_akun, provenance_transfer, alasan_permintaan
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-            ON CONFLICT DO NOTHING`,
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
             [
               r.nama_lengkap, r.nik, r.provinsi, r.kabupaten_kota, r.kecamatan, r.desa_kelurahan,
               r.detail_alamat, r.email, r.no_telepon, r.status_roster, r.status_undangan,
