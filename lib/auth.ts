@@ -46,6 +46,7 @@ export const auth = betterAuth({
       role: { type: 'string', required: false, defaultValue: 'Petugas Lapangan' },
       bidang: { type: 'string', required: false, defaultValue: 'Distribusi' },
       accountStatus: { type: 'string', required: false, defaultValue: 'Aktif', fieldName: 'account_status' },
+      allowedMenus: { type: 'string', required: false, fieldName: 'allowed_menus' },
     },
   },
   databaseHooks: {

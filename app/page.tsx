@@ -7,6 +7,34 @@ import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, 
 
 type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'seleksi_mitra' | 'progress_konfirmasi_kbli' | 'progress_tenaga_kerja' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
 
+const ALL_MENU_OPTIONS: Array<{ id: Tab; label: string }> = [
+  { id: 'dashboard', label: 'Ringkasan' },
+  { id: 'kbli_check', label: 'KBLI Check' },
+  { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI' },
+  { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja' },
+  { id: 'seleksi_mitra', label: 'Seleksi Mitra' },
+  { id: 'progress_check', label: 'Progress Check' },
+  { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja' },
+  { id: 'progress_konfirmasi_kbli', label: 'Progress Konfirmasi KBLI' },
+  { id: 'aktivasi_akun', label: 'Konfirmasi Aktivasi' },
+  { id: 'users', label: 'Manajemen Pengguna' },
+  { id: 'version_log', label: 'Version Log' },
+]
+
+function parseAllowedMenus(raw: any): Tab[] | null {
+  if (!raw) return null
+  if (Array.isArray(raw)) return raw as Tab[]
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as Tab[]) : null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
 const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
 
@@ -187,6 +215,7 @@ function App() {
     const name = rawName || username
     const role = (sessionData?.user as any)?.role || (localUser as any)?.role || 'Administrator'
     const accountStatus = (sessionData?.user as any)?.accountStatus || (localUser as any)?.accountStatus || 'Aktif'
+    const allowedMenus = (sessionData?.user as any)?.allowedMenus ?? (localUser as any)?.allowedMenus ?? null
     const initials = (name || username || 'U')
       .split(' ')
       .filter(Boolean)
@@ -202,6 +231,7 @@ function App() {
       name,
       role,
       accountStatus,
+      allowedMenus,
       initials,
     }
   }, [sessionData?.user, localUser])
@@ -232,6 +262,73 @@ function App() {
   }, [profileOpen])
 
   const rows = useMemo(() => tab === 'kbli' ? [] : sampleNegative, [tab])
+
+  const isCurrentAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
+  const customAllowedMenus = useMemo(() => parseAllowedMenus((currentUser as any)?.allowedMenus), [currentUser])
+  const canAccessMenu = useCallback(
+    (menuId: Tab) => {
+      if (customAllowedMenus !== null) {
+        if (isCurrentAdmin && menuId === 'users') return true
+        return customAllowedMenus.includes(menuId)
+      }
+      if (!isCurrentAdmin && (menuId === 'progress_konfirmasi_kbli' || menuId === 'aktivasi_akun')) {
+        return false
+      }
+      return true
+    },
+    [customAllowedMenus, isCurrentAdmin]
+  )
+
+  const nav: Array<{ id: Tab; label: string; icon: any }> = useMemo(
+    () =>
+      [
+        { id: 'dashboard' as Tab, label: 'Ringkasan', icon: LayoutDashboard },
+        { id: 'kbli_check' as Tab, label: 'KBLI Check', icon: FileCheck2 },
+        { id: 'konfirmasi_kbli' as Tab, label: 'Konfirmasi KBLI', icon: ShieldCheck },
+        { id: 'check_tenaga_kerja' as Tab, label: 'Check Tenaga Kerja', icon: Users },
+        { id: 'seleksi_mitra' as Tab, label: 'Seleksi Mitra', icon: UserRoundCheck },
+        { id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck },
+        { id: 'users' as Tab, label: 'Manajemen Pengguna', icon: Users },
+        { id: 'version_log' as Tab, label: 'Version Log', icon: History },
+      ].filter(item => canAccessMenu(item.id)),
+    [canAccessMenu]
+  )
+
+  const progressNav: Array<{ id: Tab; label: string }> = useMemo(
+    () =>
+      [
+        { id: 'progress_check' as Tab, label: 'Progress Check' },
+        { id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI' },
+        { id: 'progress_tenaga_kerja' as Tab, label: 'Progress Check Tenaga Kerja' },
+      ].filter(item => canAccessMenu(item.id)),
+    [canAccessMenu]
+  )
+
+  useEffect(() => {
+    if (!isLoggedIn) return
+    if (!canAccessMenu(tab)) {
+      const firstAllowed = nav[0]?.id || progressNav[0]?.id || 'dashboard'
+      if (firstAllowed !== tab) setTab(firstAllowed)
+    }
+  }, [isLoggedIn, tab, canAccessMenu, nav, progressNav])
+
+  useEffect(() => {
+    const idf = currentUser?.email || currentUser?.username
+    if (!isLoggedIn || !idf) return
+    fetch(`/api/users/lookup?identifier=${encodeURIComponent(idf)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(acc => {
+        if (!acc) return
+        setLocalUser((prev: any) => {
+          const next = { ...(prev || {}), allowedMenus: acc.allowedMenus ?? null, role: acc.role || prev?.role }
+          try {
+            localStorage.setItem('bps_user', JSON.stringify(next))
+          } catch {}
+          return next
+        })
+      })
+      .catch(() => null)
+  }, [isLoggedIn, currentUser?.email, currentUser?.username])
 
   if (!isLoggedIn) {
     return (
@@ -300,22 +397,6 @@ function App() {
     )
   }
 
-  const isCurrentAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
-  const nav: Array<{ id: Tab; label: string; icon: any }> = [
-    { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
-    { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
-    { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
-    { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja', icon: Users },
-    { id: 'seleksi_mitra', label: 'Seleksi Mitra', icon: UserRoundCheck },
-    ...(isCurrentAdmin ? [{ id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck }] : []),
-    { id: 'users', label: 'Manajemen Pengguna', icon: Users },
-    { id: 'version_log', label: 'Version Log', icon: History }
-  ]
-  const progressNav: Array<{ id: Tab; label: string }> = [
-    { id: 'progress_check', label: 'Progress Check' },
-    ...(isCurrentAdmin ? [{ id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI' }] : []),
-    { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja' },
-  ]
   const isProgressTab = progressNav.some(p => p.id === tab)
   const activeLabel = nav.find(n => n.id === tab)?.label || progressNav.find(p => p.id === tab)?.label || 'Monitoring'
   const tableCols = (tab === 'kbli' || tab === 'kbli_check') ? kbliColumns : negativeColumns
@@ -344,41 +425,43 @@ function App() {
             )
           })}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <button
-              type="button"
-              className={isProgressTab ? 'nav-item active' : 'nav-item'}
-              onClick={() => setProgressMenuOpen(prev => !prev)}
-              style={{ justifyContent: 'space-between' }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <BarChart3 /> Progress
-              </span>
-              <ChevronDown
-                style={{
-                  width: 16,
-                  height: 16,
-                  transition: 'transform 0.2s ease',
-                  transform: progressMenuOpen || isProgressTab ? 'rotate(180deg)' : 'rotate(0deg)',
-                }}
-              />
-            </button>
-            {(progressMenuOpen || isProgressTab) && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 18 }}>
-                {progressNav.map(sub => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    className={tab === sub.id ? 'nav-item active' : 'nav-item'}
-                    onClick={() => { setTab(sub.id); setMobileOpen(false) }}
-                    style={{ fontSize: 12.5, padding: '8px 12px' }}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {progressNav.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <button
+                type="button"
+                className={isProgressTab ? 'nav-item active' : 'nav-item'}
+                onClick={() => setProgressMenuOpen(prev => !prev)}
+                style={{ justifyContent: 'space-between' }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <BarChart3 /> Progress
+                </span>
+                <ChevronDown
+                  style={{
+                    width: 16,
+                    height: 16,
+                    transition: 'transform 0.2s ease',
+                    transform: progressMenuOpen || isProgressTab ? 'rotate(180deg)' : 'rotate(0deg)',
+                  }}
+                />
+              </button>
+              {(progressMenuOpen || isProgressTab) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 18 }}>
+                  {progressNav.map(sub => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      className={tab === sub.id ? 'nav-item active' : 'nav-item'}
+                      onClick={() => { setTab(sub.id); setMobileOpen(false) }}
+                      style={{ fontSize: 12.5, padding: '8px 12px' }}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item"><Settings /> Pengaturan</button>
@@ -500,7 +583,7 @@ function App() {
               }}
             />
           ) : tab === 'users' ? (
-            <UsersPage />
+            <UsersPage currentUser={currentUser} />
           ) : (
             <TablePage
               tab={tab}
@@ -3239,13 +3322,19 @@ function ProgressCheckPage({
   )
 }
 
-function UsersPage() {
-  type UserObj = { id: string; initials: string; name: string; email: string; username?: string; role: string; status: string; bidang: string }
+function UsersPage({ currentUser }: { currentUser?: any }) {
+  type UserObj = { id: string; initials: string; name: string; email: string; username?: string; role: string; status: string; bidang: string; allowedMenus: Tab[] | null }
   const [users, setUsers] = useState<UserObj[]>([])
   const [query, setQuery] = useState(''); const [role, setRole] = useState('Semua peran'); const [modal, setModal] = useState(false); const [editing, setEditing] = useState<number | null>(null); const [menu, setMenu] = useState<number | null>(null)
   const [form, setForm] = useState({ name: '', email: '', username: '', password: '', bidang: 'Distribusi', role: 'Petugas Lapangan', status: 'Aktif' })
+  const [accessModalUser, setAccessModalUser] = useState<UserObj | null>(null)
+  const [accessDraft, setAccessDraft] = useState<Tab[]>([])
+  const [accessSaving, setAccessSaving] = useState(false)
+
+  const loginRole = String(currentUser?.role || '')
+
   useEffect(() => {
-    fetch('/api/users').then(async response => {
+    fetch(`/api/users?loginRole=${encodeURIComponent(loginRole)}`).then(async response => {
       if (!response.ok) throw new Error('Gagal memuat pengguna');
       const data = await response.json();
       setUsers(data.map((u: any) => ({
@@ -3255,11 +3344,56 @@ function UsersPage() {
         email: u.email,
         username: u.username || u.email.split('@')[0],
         role: u.role,
-        status: u.status || 'Aktif',
-        bidang: u.bidang || 'Distribusi'
+        status: u.accountStatus || u.status || 'Aktif',
+        bidang: u.bidang || 'Distribusi',
+        allowedMenus: parseAllowedMenus(u.allowedMenus),
       })))
     }).catch(() => window.alert('Daftar pengguna gagal dimuat dari database.'))
-  }, [])
+  }, [loginRole])
+
+  function getDefaultMenusForRole(uRole: string): Tab[] {
+    const isAdm = String(uRole || '').toLowerCase().includes('admin')
+    return ALL_MENU_OPTIONS
+      .filter(m => isAdm || (m.id !== 'progress_konfirmasi_kbli' && m.id !== 'aktivasi_akun'))
+      .map(m => m.id)
+  }
+
+  function openAccessModal(u: UserObj) {
+    setMenu(null)
+    setAccessModalUser(u)
+    setAccessDraft(u.allowedMenus !== null ? [...u.allowedMenus] : getDefaultMenusForRole(u.role))
+  }
+
+  async function saveMenuAccess(resetToDefault = false) {
+    if (!accessModalUser) return
+    setAccessSaving(true)
+    try {
+      const payloadMenus = resetToDefault ? null : accessDraft
+      const res = await fetch('/api/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: accessModalUser.id,
+          allowedMenus: payloadMenus,
+          loginRole,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        window.alert(json?.error || 'Gagal menyimpan hak akses menu.')
+        return
+      }
+      setUsers(prev =>
+        prev.map(u => (u.id === accessModalUser.id ? { ...u, allowedMenus: payloadMenus } : u))
+      )
+      setAccessModalUser(null)
+    } catch (err) {
+      console.error('Failed to save menu access:', err)
+      window.alert('Terjadi kesalahan saat menyimpan hak akses menu.')
+    } finally {
+      setAccessSaving(false)
+    }
+  }
 
   const visible = users.filter(u => (role === 'Semua peran' || u.role === role) && `${u.name} ${u.email} ${u.username || ''} ${u.initials}`.toLowerCase().includes(query.toLowerCase()))
   function openForm(index?: number) {
@@ -3300,7 +3434,7 @@ function UsersPage() {
       }
       const created = await response.json();
       const initials = form.name.split(' ').map(v => v[0]).join('').slice(0, 2).toUpperCase();
-      setUsers(current => [...current, { id: created.user?.id || created.id, initials, name: form.name, email: form.email, username: finalUsername, role: form.role, status: form.status, bidang: form.bidang }])
+      setUsers(current => [...current, { id: created.user?.id || created.id, initials, name: form.name, email: form.email, username: finalUsername, role: form.role, status: form.status, bidang: form.bidang, allowedMenus: null }])
     } else {
       // Add your update logic here if editing API is implemented
     }
@@ -3348,6 +3482,16 @@ function UsersPage() {
                 <span>{x.email}{x.username ? ` • @${x.username}` : ''}</span>
               </div>
               <span className="role">{x.role}</span>
+              <button
+                type="button"
+                className="outline"
+                onClick={() => openAccessModal(x)}
+                style={{ fontSize: 12, padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 6 }}
+                title="Atur menu yang dapat diakses oleh pengguna ini"
+              >
+                <ShieldCheck style={{ width: 14, height: 14 }} />
+                {x.allowedMenus !== null ? `Akses (${x.allowedMenus.length} menu)` : 'Hak Akses Menu'}
+              </button>
               <span className={x.status === 'Aktif' ? 'badge done' : 'badge inactive'}>{x.status}</span>
               <div className="user-actions">
                 <button className="more" aria-label={`Aksi ${x.name}`} onClick={() => setMenu(menu === users.indexOf(x) ? null : users.indexOf(x))}>
@@ -3355,6 +3499,7 @@ function UsersPage() {
                 </button>
                 {menu === users.indexOf(x) && (
                   <div className="user-menu">
+                    <button onClick={() => openAccessModal(x)}><ShieldCheck /> Atur Hak Akses Menu</button>
                     <button onClick={() => openForm(users.indexOf(x))}><Pencil /> Edit pengguna</button>
                     <button onClick={() => toggle(users.indexOf(x))}>{x.status === 'Aktif' ? <UserRoundX /> : <UserRoundCheck />} {x.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>
                     <button className="danger" onClick={() => remove(users.indexOf(x))}><Trash2 /> Hapus pengguna</button>
@@ -3412,6 +3557,107 @@ function UsersPage() {
             <div className="modal-actions">
               <button className="outline" onClick={() => setModal(false)}>Batal</button>
               <button className="primary" onClick={save}>Simpan Pengguna</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {accessModalUser && (
+        <div className="modal-backdrop" onClick={() => !accessSaving && setAccessModalUser(null)}>
+          <div className="user-modal" style={{ maxWidth: 520 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow blue">HAK AKSES MENU</p>
+                <h2>{accessModalUser.name}</h2>
+                <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  @{accessModalUser.username || '-'} • {accessModalUser.role}
+                </p>
+              </div>
+              <button className="close-modal" disabled={accessSaving} onClick={() => setAccessModalUser(null)}>
+                <X />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <button
+                type="button"
+                className="outline"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setAccessDraft(ALL_MENU_OPTIONS.map(m => m.id))}
+              >
+                Pilih Semua
+              </button>
+              <button
+                type="button"
+                className="outline"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setAccessDraft(getDefaultMenusForRole('Petugas Lapangan'))}
+              >
+                Standar Petugas
+              </button>
+              <button
+                type="button"
+                className="outline"
+                style={{ fontSize: 12, padding: '5px 10px' }}
+                onClick={() => setAccessDraft([])}
+              >
+                Hapus Semua
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, maxHeight: 320, overflowY: 'auto', padding: '4px 2px' }}>
+              {ALL_MENU_OPTIONS.map(opt => {
+                const checked = accessDraft.includes(opt.id)
+                return (
+                  <label
+                    key={opt.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '9px 12px',
+                      borderRadius: 8,
+                      border: checked ? '1px solid #38bdf8' : '1px solid #e2e8f0',
+                      background: checked ? '#f0f9ff' : '#ffffff',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                      fontWeight: checked ? 700 : 500,
+                      color: '#0f172a',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setAccessDraft(prev =>
+                          prev.includes(opt.id) ? prev.filter(id => id !== opt.id) : [...prev, opt.id]
+                        )
+                      }
+                      style={{ width: 16, height: 16, accentColor: '#0284c7' }}
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                )
+              })}
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 16, justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                className="outline"
+                disabled={accessSaving}
+                onClick={() => saveMenuAccess(true)}
+                title="Kembalikan hak akses ke pengaturan default peran"
+              >
+                Reset Default
+              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="outline" disabled={accessSaving} onClick={() => setAccessModalUser(null)}>
+                  Batal
+                </button>
+                <button type="button" className="primary" disabled={accessSaving} onClick={() => saveMenuAccess(false)}>
+                  {accessSaving ? 'Menyimpan...' : `Simpan (${accessDraft.length} menu)`}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -5972,7 +6218,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'template_import_pendaftaran_mitra.csv'
+    a.download = 'template_import_seleksi_mitra.csv'
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -6052,7 +6298,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
         <div>
           <p className="eyebrow blue">SELEKSI MITRA 2027</p>
           <h1>Seleksi Mitra</h1>
-          <p className="muted">Daftar pendaftaran mitra dari tabel <code>pendaftaran_mitra</code>. Centang bidang penugasan (Sosial, Produksi, Distribusi, Neraca, EPSS, PLS/Umum) pada setiap baris.</p>
+          <p className="muted">Daftar pendaftaran mitra dari tabel <code>seleksi_mitra</code>. Centang bidang penugasan (Sosial, Produksi, Distribusi, Neraca, EPSS, PLS/Umum) pada setiap baris.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="outline" onClick={downloadMitraTemplate}>
@@ -6270,7 +6516,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={visibleCount + 1} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
-                    Tidak ada data pada tabel <code>pendaftaran_mitra</code>.
+                    Tidak ada data pada tabel <code>seleksi_mitra</code>.
                   </td>
                 </tr>
               ) : (
@@ -6341,7 +6587,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
             <div className="modal-head">
               <div>
                 <p className="eyebrow blue">IMPORT DATA CSV</p>
-                <h2>Import ke Tabel pendaftaran_mitra</h2>
+                <h2>Import ke Tabel seleksi_mitra</h2>
               </div>
               <button className="close-modal" disabled={importLoading} onClick={() => setImportOpen(false)}>
                 <X />

@@ -518,6 +518,7 @@ export async function ensureTables() {
       CREATE INDEX IF NOT EXISTS idx_konfirmasi_kbli_status ON konfirmasi_kbli (status_verifikasi);
 
       ALTER TABLE "user" ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'Aktif';
+      ALTER TABLE "user" ADD COLUMN IF NOT EXISTS allowed_menus TEXT;
 
       CREATE TABLE IF NOT EXISTS konfirmasi_tenaga_kerja (
         id SERIAL PRIMARY KEY,

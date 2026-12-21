@@ -18,6 +18,7 @@ export async function GET(request: Request) {
         username: user.username,
         name: user.name,
         role: user.role,
+        allowedMenus: user.allowedMenus,
       })
       .from(user)
       .where(isEmail ? eq(user.email, identifier) : eq(user.username, identifier))
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
         username: found[0].username || (found[0].email ? found[0].email.split('@')[0] : identifier),
         name: found[0].name,
         role: found[0].role,
+        allowedMenus: found[0].allowedMenus || null,
       })
     }
 

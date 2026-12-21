@@ -10,6 +10,7 @@ export const user = pgTable('user', {
   role: text('role').notNull().default('Petugas Lapangan'),
   bidang: text('bidang').default('Distribusi'),
   accountStatus: text('account_status').notNull().default('Aktif'),
+  allowedMenus: text('allowed_menus'),
   createdAt: timestamp('createdAt').notNull(),
   updatedAt: timestamp('updatedAt').notNull(),
 })

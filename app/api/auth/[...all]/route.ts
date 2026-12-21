@@ -9,6 +9,7 @@ async function ensureAuthColumns() {
   if (authColumnsEnsured || !process.env.DATABASE_URL) return
   try {
     await pool.query(`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'Aktif'`)
+    await pool.query(`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS allowed_menus TEXT`)
     authColumnsEnsured = true
   } catch (err) {
     console.error('Failed to ensure auth user columns:', err)

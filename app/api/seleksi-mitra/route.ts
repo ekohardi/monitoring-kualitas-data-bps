@@ -105,7 +105,7 @@ export async function GET(request: Request) {
 
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
 
-      const countSql = `SELECT COUNT(*) AS total FROM pendaftaran_mitra ${whereClause}`
+      const countSql = `SELECT COUNT(*) AS total FROM seleksi_mitra ${whereClause}`
       const statsSql = `
         SELECT
           COUNT(*) AS total_all,
@@ -115,13 +115,13 @@ export async function GET(request: Request) {
           COUNT(*) FILTER (WHERE ${trueExpr('neraca')}) AS neraca_count,
           COUNT(*) FILTER (WHERE ${trueExpr('epss')}) AS epss_count,
           COUNT(*) FILTER (WHERE ${trueExpr('pls_umum')}) AS pls_umum_count
-        FROM pendaftaran_mitra
+        FROM seleksi_mitra
       `
-      const kecSql = `SELECT DISTINCT TRIM(kecamatan) AS v FROM pendaftaran_mitra WHERE kecamatan IS NOT NULL AND TRIM(kecamatan) != '' AND TRIM(kecamatan) != '-' ORDER BY v ASC`
-      const rosterSql = `SELECT DISTINCT TRIM(status_roster) AS v FROM pendaftaran_mitra WHERE status_roster IS NOT NULL AND TRIM(status_roster) != '' AND TRIM(status_roster) != '-' ORDER BY v ASC`
+      const kecSql = `SELECT DISTINCT TRIM(kecamatan) AS v FROM seleksi_mitra WHERE kecamatan IS NOT NULL AND TRIM(kecamatan) != '' AND TRIM(kecamatan) != '-' ORDER BY v ASC`
+      const rosterSql = `SELECT DISTINCT TRIM(status_roster) AS v FROM seleksi_mitra WHERE status_roster IS NOT NULL AND TRIM(status_roster) != '' AND TRIM(status_roster) != '-' ORDER BY v ASC`
       const dataSql = `
         SELECT *
-        FROM pendaftaran_mitra
+        FROM seleksi_mitra
         ${whereClause}
         ORDER BY no ASC
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}
@@ -164,7 +164,7 @@ export async function GET(request: Request) {
       )
     }
   } catch (error) {
-    console.error('Error fetching pendaftaran_mitra:', error)
+    console.error('Error fetching seleksi_mitra:', error)
   }
 
   // Fallback in-memory response
@@ -246,22 +246,22 @@ export async function POST(request: Request) {
           return ''
         }
 
-        const rawNik = get(['nik'], 16).replace(/\s+/g, '')
-        const rawEmail = get(['email'], 255)
+        const rawNik = get(['nik'])
+        const rawEmail = get(['email'])
         return {
-          nama_lengkap: get(['nama_lengkap', 'namalengkap', 'nama'], 255),
+          nama_lengkap: get(['nama_lengkap', 'namalengkap', 'nama']),
           nik: rawNik,
-          provinsi: get(['provinsi'], 100),
-          kabupaten_kota: get(['kabupaten_kota', 'kabupatenkota', 'kab_kota', 'kabupaten'], 100),
-          kecamatan: get(['kecamatan', 'kec'], 100),
-          desa_kelurahan: get(['desa_kelurahan', 'desakelurahan', 'desa', 'kelurahan'], 100),
+          provinsi: get(['provinsi']),
+          kabupaten_kota: get(['kabupaten_kota', 'kabupatenkota', 'kab_kota', 'kabupaten']),
+          kecamatan: get(['kecamatan', 'kec']),
+          desa_kelurahan: get(['desa_kelurahan', 'desakelurahan', 'desa', 'kelurahan']),
           detail_alamat: get(['detail_alamat', 'detailalamat', 'alamat']),
           email: rawEmail || null,
-          no_telepon: get(['no_telepon', 'notelepon', 'telepon', 'hp', 'no_hp'], 25),
-          status_roster: get(['status_roster', 'statusroster'], 50),
-          status_undangan: get(['status_undangan', 'statusundangan'], 50),
-          status_akun: get(['status_akun', 'statusakun'], 50),
-          provenance_transfer: get(['provenance_transfer', 'provenancetransfer'], 100),
+          no_telepon: get(['no_telepon', 'notelepon', 'telepon', 'hp', 'no_hp']),
+          status_roster: get(['status_roster', 'statusroster']),
+          status_undangan: get(['status_undangan', 'statusundangan']),
+          status_akun: get(['status_akun', 'statusakun']),
+          provenance_transfer: get(['provenance_transfer', 'provenancetransfer']),
           alasan_permintaan: get(['alasan_permintaan', 'alasanpermintaan', 'alasan']),
         }
       }
@@ -272,53 +272,23 @@ export async function POST(request: Request) {
 
         for (const rawRow of rows) {
           const r = normalizeRow(rawRow)
-          if (!r.nama_lengkap || !r.nik) continue
+          const hasAnyValue = Object.values(r).some(v => v !== null && String(v).trim() !== '')
+          if (!hasAnyValue) continue
 
-          const existRes = await pool.query(
-            `SELECT no FROM pendaftaran_mitra WHERE TRIM(nik) = TRIM($1) LIMIT 1`,
-            [r.nik]
+          await pool.query(
+            `INSERT INTO seleksi_mitra (
+              nama_lengkap, nik, provinsi, kabupaten_kota, kecamatan, desa_kelurahan,
+              detail_alamat, email, no_telepon, status_roster, status_undangan,
+              status_akun, provenance_transfer, alasan_permintaan
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+            ON CONFLICT DO NOTHING`,
+            [
+              r.nama_lengkap, r.nik, r.provinsi, r.kabupaten_kota, r.kecamatan, r.desa_kelurahan,
+              r.detail_alamat, r.email, r.no_telepon, r.status_roster, r.status_undangan,
+              r.status_akun, r.provenance_transfer, r.alasan_permintaan,
+            ]
           )
-
-          if (existRes.rows.length > 0) {
-            await pool.query(
-              `UPDATE pendaftaran_mitra SET
-                nama_lengkap = COALESCE(NULLIF($1, ''), nama_lengkap),
-                provinsi = COALESCE(NULLIF($2, ''), provinsi),
-                kabupaten_kota = COALESCE(NULLIF($3, ''), kabupaten_kota),
-                kecamatan = COALESCE(NULLIF($4, ''), kecamatan),
-                desa_kelurahan = COALESCE(NULLIF($5, ''), desa_kelurahan),
-                detail_alamat = COALESCE(NULLIF($6, ''), detail_alamat),
-                email = COALESCE($7, email),
-                no_telepon = COALESCE(NULLIF($8, ''), no_telepon),
-                status_roster = COALESCE(NULLIF($9, ''), status_roster),
-                status_undangan = COALESCE(NULLIF($10, ''), status_undangan),
-                status_akun = COALESCE(NULLIF($11, ''), status_akun),
-                provenance_transfer = COALESCE(NULLIF($12, ''), provenance_transfer),
-                alasan_permintaan = COALESCE(NULLIF($13, ''), alasan_permintaan)
-              WHERE TRIM(nik) = TRIM($14)`,
-              [
-                r.nama_lengkap, r.provinsi, r.kabupaten_kota, r.kecamatan, r.desa_kelurahan,
-                r.detail_alamat, r.email, r.no_telepon, r.status_roster, r.status_undangan,
-                r.status_akun, r.provenance_transfer, r.alasan_permintaan, r.nik,
-              ]
-            )
-            updatedCount++
-          } else {
-            await pool.query(
-              `INSERT INTO pendaftaran_mitra (
-                nama_lengkap, nik, provinsi, kabupaten_kota, kecamatan, desa_kelurahan,
-                detail_alamat, email, no_telepon, status_roster, status_undangan,
-                status_akun, provenance_transfer, alasan_permintaan
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-              ON CONFLICT (nik) DO NOTHING`,
-              [
-                r.nama_lengkap, r.nik, r.provinsi, r.kabupaten_kota, r.kecamatan, r.desa_kelurahan,
-                r.detail_alamat, r.email, r.no_telepon, r.status_roster, r.status_undangan,
-                r.status_akun, r.provenance_transfer, r.alasan_permintaan,
-              ]
-            )
-            createdCount++
-          }
+          createdCount++
           importedCount++
         }
 
@@ -327,42 +297,21 @@ export async function POST(request: Request) {
           const initials = actor.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PT'
           await mainPool.query(
             `INSERT INTO activity_logs (user_initials, user_name, action_text) VALUES ($1, $2, $3)`,
-            [initials, actor, `Mengimpor ${importedCount} baris CSV ke pendaftaran_mitra (${createdCount} baru, ${updatedCount} diperbarui)`]
+            [initials, actor, `Mengimpor ${importedCount} baris CSV ke seleksi_mitra`]
           ).catch(() => null)
         }
 
         return NextResponse.json({ ok: true, importedCount, createdCount, updatedCount })
       }
 
-      // In-memory import
+      // In-memory import (as-is)
       for (const rawRow of rows) {
         const r = normalizeRow(rawRow)
-        if (!r.nama_lengkap || !r.nik) continue
-        const existingIdx = memoryStore.findIndex(m => m.nik === r.nik)
-        if (existingIdx >= 0) {
-          const prev = memoryStore[existingIdx]
-          memoryStore[existingIdx] = {
-            ...prev,
-            namaLengkap: r.nama_lengkap || prev.namaLengkap,
-            provinsi: r.provinsi || prev.provinsi,
-            kabupatenKota: r.kabupaten_kota || prev.kabupatenKota,
-            kecamatan: r.kecamatan || prev.kecamatan,
-            desaKelurahan: r.desa_kelurahan || prev.desaKelurahan,
-            detailAlamat: r.detail_alamat || prev.detailAlamat,
-            email: r.email || prev.email,
-            noTelepon: r.no_telepon || prev.noTelepon,
-            statusRoster: r.status_roster || prev.statusRoster,
-            statusUndangan: r.status_undangan || prev.statusUndangan,
-            statusAkun: r.status_akun || prev.statusAkun,
-            provenanceTransfer: r.provenance_transfer || prev.provenanceTransfer,
-            alasanPermintaan: r.alasan_permintaan || prev.alasanPermintaan,
-          }
-          updatedCount++
-        } else {
-          const nextNo = memoryStore.reduce((m, x) => Math.max(m, x.no), 0) + 1
-          memoryStore.push(mapRow({ ...r, no: nextNo }))
-          createdCount++
-        }
+        const hasAnyValue = Object.values(r).some(v => v !== null && String(v).trim() !== '')
+        if (!hasAnyValue) continue
+        const nextNo = memoryStore.reduce((m, x) => Math.max(m, x.no), 0) + 1
+        memoryStore.push(mapRow({ ...r, no: nextNo }))
+        createdCount++
         importedCount++
       }
 
@@ -393,14 +342,14 @@ export async function POST(request: Request) {
 
       const res = no
         ? await pool.query(
-            `UPDATE pendaftaran_mitra
+            `UPDATE seleksi_mitra
              SET sosial = $1, produksi = $2, distribusi = $3, neraca = $4, epss = $5, pls_umum = $6
              WHERE no = $7
              RETURNING *`,
             [...vals, no]
           )
         : await pool.query(
-            `UPDATE pendaftaran_mitra
+            `UPDATE seleksi_mitra
              SET sosial = $1, produksi = $2, distribusi = $3, neraca = $4, epss = $5, pls_umum = $6
              WHERE TRIM(nik) = TRIM($7)
              RETURNING *`,
@@ -437,7 +386,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, item: updated })
   } catch (error: any) {
-    console.error('Error updating pendaftaran_mitra:', error)
+    console.error('Error updating seleksi_mitra:', error)
     return NextResponse.json({ error: error?.message || 'Gagal menyimpan data seleksi mitra' }, { status: 500 })
   }
 }

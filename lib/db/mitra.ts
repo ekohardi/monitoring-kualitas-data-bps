@@ -1,60 +1,27 @@
 import { Pool } from 'pg'
 import { pool as mainPool } from './index'
 
-function deriveMitraConnectionString(): string | null {
-  if (process.env.SELEKSI_MITRA_DATABASE_URL) {
-    return process.env.SELEKSI_MITRA_DATABASE_URL
-  }
-  const base = process.env.DATABASE_URL
-  if (!base) return null
-  try {
-    const u = new URL(base)
-    u.pathname = '/seleksi_mitra_2027'
-    return u.toString()
-  } catch {
-    return base.replace(/\/([^/?]+)(\?.*)?$/, '/seleksi_mitra_2027$2')
-  }
-}
-
-const mitraConnStr = deriveMitraConnectionString()
-const mitraPool = mitraConnStr ? new Pool({ connectionString: mitraConnStr }) : null
-
-let activePool: Pool | null = null
 let tableEnsured = false
 let boolColumnsMode: 'boolean' | 'text' = 'boolean'
 
 export async function getMitraDb(): Promise<{ pool: Pool; isBooleanCols: boolean } | null> {
-  if (!process.env.DATABASE_URL && !process.env.SELEKSI_MITRA_DATABASE_URL) {
+  if (!process.env.DATABASE_URL) {
     return null
   }
 
-  if (!activePool) {
-    if (mitraPool) {
-      try {
-        await mitraPool.query('SELECT 1')
-        activePool = mitraPool
-      } catch (err: any) {
-        console.warn('Could not connect to seleksi_mitra_2027, falling back to main DATABASE_URL:', err?.message)
-        activePool = mainPool
-      }
-    } else {
-      activePool = mainPool
-    }
-  }
-
-  if (!tableEnsured && activePool) {
+  if (!tableEnsured) {
     try {
-      await activePool.query(`
-        CREATE TABLE IF NOT EXISTS pendaftaran_mitra (
+      await mainPool.query(`
+        CREATE TABLE IF NOT EXISTS seleksi_mitra (
           no SERIAL PRIMARY KEY,
-          nama_lengkap VARCHAR(255) NOT NULL,
-          nik CHAR(16) UNIQUE NOT NULL,
+          nama_lengkap VARCHAR(255),
+          nik TEXT,
           provinsi VARCHAR(100),
           kabupaten_kota VARCHAR(100),
           kecamatan VARCHAR(100),
           desa_kelurahan VARCHAR(100),
           detail_alamat TEXT,
-          email VARCHAR(255) UNIQUE,
+          email VARCHAR(255),
           no_telepon VARCHAR(25),
           status_roster VARCHAR(50),
           status_undangan VARCHAR(50),
@@ -70,21 +37,21 @@ export async function getMitraDb(): Promise<{ pool: Pool; isBooleanCols: boolean
         )
       `)
 
-      const colRes = await activePool.query(`
+      const colRes = await mainPool.query(`
         SELECT data_type
         FROM information_schema.columns
-        WHERE table_name = 'pendaftaran_mitra' AND column_name = 'sosial'
+        WHERE table_name = 'seleksi_mitra' AND column_name = 'sosial'
         LIMIT 1
       `)
       const dt = String(colRes.rows[0]?.data_type || '').toLowerCase()
       boolColumnsMode = dt === 'boolean' ? 'boolean' : 'text'
       tableEnsured = true
     } catch (err) {
-      console.error('ensure pendaftaran_mitra error:', err)
+      console.error('ensure seleksi_mitra error:', err)
     }
   }
 
-  return activePool ? { pool: activePool, isBooleanCols: boolColumnsMode === 'boolean' } : null
+  return { pool: mainPool, isBooleanCols: boolColumnsMode === 'boolean' }
 }
 
 export const initialSeedMitra = [
