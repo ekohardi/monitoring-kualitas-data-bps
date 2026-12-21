@@ -1,3 +1,4 @@
+import { auth } from '@/lib/auth'
 import { pool as mainPool } from '@/lib/db'
 import { getMitraDb, initialSeedMitra } from '@/lib/db/mitra'
 import { NextResponse } from 'next/server'
@@ -220,9 +221,14 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { action, rows, no, nik, sosial, produksi, distribusi, neraca, epss, plsUmum, confirmedBy } = body || {}
+    const { action, rows, no, nik, sosial, produksi, distribusi, neraca, epss, plsUmum, confirmedBy, loginRole } = body || {}
 
     if (action === 'import' && Array.isArray(rows)) {
+      const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
+      const resolvedRole = str((session?.user as any)?.role) || str(loginRole)
+      if (!resolvedRole.toLowerCase().includes('admin')) {
+        return NextResponse.json({ error: 'Hanya Administrator yang dapat mengimpor data CSV.' }, { status: 403 })
+      }
       let importedCount = 0
       let createdCount = 0
       let updatedCount = 0

@@ -5405,7 +5405,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
         const res = await fetch('/api/check-tenaga-kerja', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy }),
+          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy, loginRole: currentUser?.role || '' }),
         })
         const json = await res.json().catch(() => null)
         if (!res.ok) throw new Error(json?.error || 'Gagal mengimpor CSV')
@@ -6263,7 +6263,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
         const res = await fetch('/api/seleksi-mitra', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy }),
+          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy, loginRole: currentUser?.role || '' }),
         })
         const json = await res.json().catch(() => null)
         if (!res.ok) throw new Error(json?.error || 'Gagal mengimpor CSV')
@@ -6292,6 +6292,8 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
     { key: 'plsUmum', label: 'PLS/Umum' },
   ]
 
+  const isAdmin = String(currentUser?.role || '').toLowerCase().includes('admin')
+
   return (
     <>
       <div className="page-heading">
@@ -6301,21 +6303,25 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
           <p className="muted">Daftar pendaftaran mitra dari tabel <code>seleksi_mitra</code>. Centang bidang penugasan (Sosial, Produksi, Distribusi, Neraca, EPSS, PLS/Umum) pada setiap baris.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="outline" onClick={downloadMitraTemplate}>
-            <Download style={{ width: 15, height: 15 }} /> Template CSV
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              setImportError('')
-              setImportRows([])
-              setImportFileName('')
-              setImportHeaders([])
-              setImportOpen(true)
-            }}
-          >
-            <Upload style={{ width: 15, height: 15 }} /> Import CSV
-          </button>
+          {isAdmin && (
+            <>
+              <button className="outline" onClick={downloadMitraTemplate}>
+                <Download style={{ width: 15, height: 15 }} /> Template CSV
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setImportError('')
+                  setImportRows([])
+                  setImportFileName('')
+                  setImportHeaders([])
+                  setImportOpen(true)
+                }}
+              >
+                <Upload style={{ width: 15, height: 15 }} /> Import CSV
+              </button>
+            </>
+          )}
           <button className="outline" onClick={() => loadData(true)} disabled={loading}>
             <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
           </button>
