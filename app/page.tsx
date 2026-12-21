@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
-type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'progress_konfirmasi_kbli' | 'progress_tenaga_kerja' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
+type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'seleksi_mitra' | 'progress_konfirmasi_kbli' | 'progress_tenaga_kerja' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
 
 const negativeColumns = ['level_2_full_code', 'level_6_full_code', 'assignment_id', 'nama_principal', 'kategori', 'kbli_akhir', 'tahun_operasi', 'catatan', 'r27a_omzet', 'r26c_biaya_pembelian', 'r26b_biaya_produksi', 'r26d_biaya_operasional', 'nilai_tambah', 'link_fasih', 'source_file', 'source_folder']
 const kbliColumns = ['level_3_full_code', 'level_3_name', 'level_4_full_code', 'level_4_name', 'level_6_full_code', 'level_6_name', 'assignment_status_alias', 'nama_di_prelist', 'nama_usaha', 'kategori', 'kategori_2025', 'kbli_akhir', 'keg_utama', 'index1', 'link_fasih']
@@ -306,6 +306,7 @@ function App() {
     { id: 'kbli_check', label: 'KBLI Check', icon: FileCheck2 },
     { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI', icon: ShieldCheck },
     { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja', icon: Users },
+    { id: 'seleksi_mitra', label: 'Seleksi Mitra', icon: UserRoundCheck },
     ...(isCurrentAdmin ? [{ id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck }] : []),
     { id: 'users', label: 'Manajemen Pengguna', icon: Users },
     { id: 'version_log', label: 'Version Log', icon: History }
@@ -480,6 +481,8 @@ function App() {
             <KonfirmasiKbliPage currentUser={currentUser} />
           ) : tab === 'check_tenaga_kerja' ? (
             <CheckTenagaKerjaPage currentUser={currentUser} />
+          ) : tab === 'seleksi_mitra' ? (
+            <SeleksiMitraPage currentUser={currentUser} />
           ) : tab === 'progress_konfirmasi_kbli' && isCurrentAdmin ? (
             <ProgressKonfirmasiKbliPage currentUser={currentUser} />
           ) : tab === 'progress_tenaga_kerja' ? (
@@ -5731,6 +5734,665 @@ function ProgressTenagaKerjaPage() {
           </table>
         </div>
       </section>
+    </>
+  )
+}
+
+type SeleksiMitraRecord = {
+  no: number
+  namaLengkap: string
+  nik: string
+  provinsi: string
+  kabupatenKota: string
+  kecamatan: string
+  desaKelurahan: string
+  detailAlamat: string
+  email: string
+  noTelepon: string
+  statusRoster: string
+  statusUndangan: string
+  statusAkun: string
+  provenanceTransfer: string
+  alasanPermintaan: string
+  sosial: boolean
+  produksi: boolean
+  distribusi: boolean
+  neraca: boolean
+  epss: boolean
+  plsUmum: boolean
+}
+
+function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
+  const [items, setItems] = useState<SeleksiMitraRecord[]>([])
+  const [summary, setSummary] = useState({
+    totalAll: 0,
+    sosial: 0,
+    produksi: 0,
+    distribusi: 0,
+    neraca: 0,
+    epss: 0,
+    plsUmum: 0,
+  })
+  const [loading, setLoading] = useState(true)
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [kecamatanFilter, setKecamatanFilter] = useState('Semua')
+  const [rosterFilter, setRosterFilter] = useState('Semua')
+  const [bidangFilter, setBidangFilter] = useState('Semua')
+  const [kecamatanList, setKecamatanList] = useState<string[]>([])
+  const [rosterList, setRosterList] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [savingNo, setSavingNo] = useState<number | null>(null)
+  const [toast, setToast] = useState('')
+  const [importOpen, setImportOpen] = useState(false)
+  const [importRows, setImportRows] = useState<Record<string, string>[]>([])
+  const [importFileName, setImportFileName] = useState('')
+  const [importHeaders, setImportHeaders] = useState<string[]>([])
+  const [importLoading, setImportLoading] = useState(false)
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
+  const [importError, setImportError] = useState('')
+  const [colMenuOpen, setColMenuOpen] = useState(false)
+
+  const allColumns = useMemo(() => [
+    { id: 'namaLengkap', label: 'nama_lengkap' },
+    { id: 'nik', label: 'nik' },
+    { id: 'sosial', label: 'Sosial' },
+    { id: 'produksi', label: 'Produksi' },
+    { id: 'distribusi', label: 'Distribusi' },
+    { id: 'neraca', label: 'Neraca' },
+    { id: 'epss', label: 'EPSS' },
+    { id: 'plsUmum', label: 'PLS/Umum' },
+    { id: 'kecamatan', label: 'kecamatan' },
+    { id: 'desaKelurahan', label: 'desa_kelurahan' },
+    { id: 'provinsi', label: 'provinsi' },
+    { id: 'kabupatenKota', label: 'kabupaten_kota' },
+    { id: 'detailAlamat', label: 'detail_alamat' },
+    { id: 'email', label: 'email' },
+    { id: 'noTelepon', label: 'no_telepon' },
+    { id: 'statusRoster', label: 'status_roster' },
+    { id: 'statusUndangan', label: 'status_undangan' },
+    { id: 'statusAkun', label: 'status_akun' },
+    { id: 'provenanceTransfer', label: 'provenance_transfer' },
+    { id: 'alasanPermintaan', label: 'alasan_permintaan' },
+  ], [])
+
+  const [visibleCols, setVisibleCols] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    allColumns.forEach(c => { initial[c.id] = true })
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('seleksi_mitra_visible_cols')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (parsed && typeof parsed === 'object') {
+            return { ...initial, ...parsed }
+          }
+        }
+      } catch {}
+    }
+    return initial
+  })
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('seleksi_mitra_visible_cols', JSON.stringify(visibleCols))
+      } catch {}
+    }
+  }, [visibleCols])
+
+  useEffect(() => {
+    if (!colMenuOpen) return
+    const close = () => setColMenuOpen(false)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [colMenuOpen])
+
+  const isColVisible = (id: string) => visibleCols[id] !== false
+  const visibleCount = allColumns.filter(c => isColVisible(c.id)).length
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedQuery(searchInput)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [searchInput])
+
+  const loadData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true)
+    try {
+      const url = `/api/seleksi-mitra?page=${page}&pageSize=${pageSize}&query=${encodeURIComponent(debouncedQuery)}&kecamatan=${encodeURIComponent(kecamatanFilter === 'Semua' ? '' : kecamatanFilter)}&statusRoster=${encodeURIComponent(rosterFilter === 'Semua' ? '' : rosterFilter)}&bidang=${encodeURIComponent(bidangFilter === 'Semua' ? '' : bidangFilter)}&_t=${Date.now()}`
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      const rows: SeleksiMitraRecord[] = Array.isArray(json.data) ? json.data : []
+      setItems(rows)
+      setTotal(typeof json.total === 'number' ? json.total : rows.length)
+      setTotalPages(typeof json.totalPages === 'number' ? json.totalPages : 1)
+      if (json.summary) setSummary(json.summary)
+      if (Array.isArray(json.kecamatanList)) setKecamatanList(json.kecamatanList)
+      if (Array.isArray(json.statusRosterList)) setRosterList(json.statusRosterList)
+    } catch (err) {
+      console.error('Failed to load seleksi_mitra:', err)
+    } finally {
+      if (showSpinner) setLoading(false)
+    }
+  }, [page, pageSize, debouncedQuery, kecamatanFilter, rosterFilter, bidangFilter])
+
+  useEffect(() => {
+    loadData(true)
+  }, [loadData])
+
+  async function toggleField(
+    item: SeleksiMitraRecord,
+    field: 'sosial' | 'produksi' | 'distribusi' | 'neraca' | 'epss' | 'plsUmum'
+  ) {
+    const updated: SeleksiMitraRecord = { ...item, [field]: !item[field] }
+    setItems(prev => prev.map(r => (r.no === item.no ? updated : r)))
+    setSavingNo(item.no)
+
+    try {
+      const res = await fetch('/api/seleksi-mitra', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          no: item.no,
+          nik: item.nik,
+          sosial: updated.sosial,
+          produksi: updated.produksi,
+          distribusi: updated.distribusi,
+          neraca: updated.neraca,
+          epss: updated.epss,
+          plsUmum: updated.plsUmum,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        setItems(prev => prev.map(r => (r.no === item.no ? item : r)))
+        window.alert(json?.error || 'Gagal menyimpan pilihan seleksi mitra.')
+        return
+      }
+      if (json?.item) {
+        setItems(prev => prev.map(r => (r.no === item.no ? json.item : r)))
+      }
+      setSummary(prev => ({
+        ...prev,
+        [field]: prev[field] + (updated[field] ? 1 : -1),
+      }))
+      setToast(`Checklist ${item.namaLengkap} diperbarui`)
+      setTimeout(() => setToast(''), 2200)
+    } catch (err) {
+      setItems(prev => prev.map(r => (r.no === item.no ? item : r)))
+      console.error('Toggle seleksi mitra error:', err)
+      window.alert('Terjadi kesalahan saat menyimpan pilihan mitra.')
+    } finally {
+      setSavingNo(null)
+    }
+  }
+
+  function downloadMitraTemplate() {
+    const headers = [
+      'nama_lengkap',
+      'nik',
+      'provinsi',
+      'kabupaten_kota',
+      'kecamatan',
+      'desa_kelurahan',
+      'detail_alamat',
+      'email',
+      'no_telepon',
+      'status_roster',
+      'status_undangan',
+      'status_akun',
+      'provenance_transfer',
+      'alasan_permintaan',
+    ]
+    const sample = [
+      'Budi Santoso',
+      '3523011205920001',
+      'JAWA TIMUR',
+      'TUBAN',
+      'BANCAR',
+      'BULU MEDURO',
+      'Jl. Raya Pantura Km 45',
+      'budi@example.com',
+      '081234567890',
+      'Terdaftar',
+      'Diundang',
+      'Aktif',
+      'SOBAT BPS',
+      'Berpengalaman pendataan BPS',
+    ]
+    const csvContent = `${headers.join(',')}\n${sample.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')}\n`
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'template_import_pendaftaran_mitra.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleCsvChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setImportError('')
+    const file = e.target.files?.[0]
+    if (!file) return
+    setImportFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = ev => {
+      try {
+        const parsed = parseCsv(String(ev.target?.result || ''))
+        if (!parsed.rows || parsed.rows.length === 0) {
+          setImportError('File CSV kosong atau tidak memiliki baris data yang valid.')
+          setImportRows([])
+          setImportHeaders([])
+          return
+        }
+        setImportRows(parsed.rows)
+        setImportHeaders(parsed.headers)
+      } catch {
+        setImportError('Gagal membaca file CSV.')
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  async function executeCsvImport() {
+    if (importRows.length === 0) return
+    setImportLoading(true)
+    setImportError('')
+    const totalRows = importRows.length
+    setImportProgress({ done: 0, total: totalRows })
+    const batchSize = 250
+    let totalImported = 0
+
+    try {
+      const confirmedBy = currentUser?.name || currentUser?.username || 'Petugas'
+      for (let i = 0; i < totalRows; i += batchSize) {
+        const chunk = importRows.slice(i, i + batchSize)
+        const res = await fetch('/api/seleksi-mitra', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'import', rows: chunk, confirmedBy }),
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok) throw new Error(json?.error || 'Gagal mengimpor CSV')
+        totalImported += json?.importedCount || 0
+        setImportProgress({ done: Math.min(i + chunk.length, totalRows), total: totalRows })
+      }
+      setImportOpen(false)
+      setImportRows([])
+      await loadData(true)
+      setToast(`Berhasil mengimpor ${totalImported} data mitra`)
+      setTimeout(() => setToast(''), 3000)
+    } catch (err: any) {
+      setImportError(err?.message || 'Terjadi kesalahan saat mengimpor CSV.')
+    } finally {
+      setImportLoading(false)
+      setImportProgress(null)
+    }
+  }
+
+  const checklistCols: Array<{ key: 'sosial' | 'produksi' | 'distribusi' | 'neraca' | 'epss' | 'plsUmum'; label: string }> = [
+    { key: 'sosial', label: 'Sosial' },
+    { key: 'produksi', label: 'Produksi' },
+    { key: 'distribusi', label: 'Distribusi' },
+    { key: 'neraca', label: 'Neraca' },
+    { key: 'epss', label: 'EPSS' },
+    { key: 'plsUmum', label: 'PLS/Umum' },
+  ]
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow blue">SELEKSI MITRA 2027</p>
+          <h1>Seleksi Mitra</h1>
+          <p className="muted">Daftar pendaftaran mitra dari tabel <code>pendaftaran_mitra</code>. Centang bidang penugasan (Sosial, Produksi, Distribusi, Neraca, EPSS, PLS/Umum) pada setiap baris.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="outline" onClick={downloadMitraTemplate}>
+            <Download style={{ width: 15, height: 15 }} /> Template CSV
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              setImportError('')
+              setImportRows([])
+              setImportFileName('')
+              setImportHeaders([])
+              setImportOpen(true)
+            }}
+          >
+            <Upload style={{ width: 15, height: 15 }} /> Import CSV
+          </button>
+          <button className="outline" onClick={() => loadData(true)} disabled={loading}>
+            <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 style={{ width: 16, height: 16 }} /> {toast}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Mitra</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalAll}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#0284c7', fontWeight: 600 }}>Sosial</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#0284c7', marginTop: 4 }}>{summary.sosial}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>Produksi</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#059669', marginTop: 4 }}>{summary.produksi}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Distribusi</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#d97706', marginTop: 4 }}>{summary.distribusi}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#7c3aed', fontWeight: 600 }}>Neraca</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#7c3aed', marginTop: 4 }}>{summary.neraca}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#db2777', fontWeight: 600 }}>EPSS</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#db2777', marginTop: 4 }}>{summary.epss}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 12, color: '#475569', fontWeight: 600 }}>PLS / Umum</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#475569', marginTop: 4 }}>{summary.plsUmum}</div>
+        </div>
+      </div>
+
+      <section className="panel table-panel">
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div className="search-box" style={{ flex: '1 1 240px' }}>
+            <Search />
+            <input
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              placeholder="Cari nama lengkap, NIK, kecamatan, desa, email, no telepon..."
+            />
+          </div>
+          <select value={kecamatanFilter} onChange={e => { setKecamatanFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Kecamatan</option>
+            {kecamatanList.map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+          <select value={rosterFilter} onChange={e => { setRosterFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Status Roster</option>
+            {rosterList.map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+          <select value={bidangFilter} onChange={e => { setBidangFilter(e.target.value); setPage(1) }}>
+            <option value="Semua">Semua Bidang</option>
+            <option value="sosial">Sosial</option>
+            <option value="produksi">Produksi</option>
+            <option value="distribusi">Distribusi</option>
+            <option value="neraca">Neraca</option>
+            <option value="epss">EPSS</option>
+            <option value="pls_umum">PLS / Umum</option>
+          </select>
+          <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}>
+            <option value={10}>10 / hal</option>
+            <option value={20}>20 / hal</option>
+            <option value={50}>50 / hal</option>
+            <option value={100}>100 / hal</option>
+          </select>
+          <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => setColMenuOpen(o => !o)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <Eye style={{ width: 15, height: 15 }} /> Pilih Kolom ({visibleCount}/{allColumns.length})
+              <ChevronDown style={{ width: 14, height: 14 }} />
+            </button>
+            {colMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 6px)',
+                  width: 260,
+                  maxHeight: 360,
+                  overflowY: 'auto',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 10,
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                  padding: 10,
+                  zIndex: 40,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 6, paddingBottom: 6, borderBottom: '1px solid #e2e8f0' }}>
+                  <button
+                    type="button"
+                    className="outline"
+                    style={{ flex: 1, fontSize: 11, padding: '4px 6px' }}
+                    onClick={() => {
+                      const next: Record<string, boolean> = {}
+                      allColumns.forEach(c => { next[c.id] = true })
+                      setVisibleCols(next)
+                    }}
+                  >
+                    Semua
+                  </button>
+                  <button
+                    type="button"
+                    className="outline"
+                    style={{ flex: 1, fontSize: 11, padding: '4px 6px' }}
+                    onClick={() => {
+                      const compact = new Set(['namaLengkap', 'nik', 'sosial', 'produksi', 'distribusi', 'neraca', 'epss', 'plsUmum', 'kecamatan', 'desaKelurahan'])
+                      const next: Record<string, boolean> = {}
+                      allColumns.forEach(c => { next[c.id] = compact.has(c.id) })
+                      setVisibleCols(next)
+                    }}
+                  >
+                    Ringkas
+                  </button>
+                </div>
+                {allColumns.map(col => (
+                  <label
+                    key={col.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12.5,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                      padding: '2px 4px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isColVisible(col.id)}
+                      onChange={() =>
+                        setVisibleCols(prev => ({ ...prev, [col.id]: !(prev[col.id] !== false) }))
+                      }
+                      style={{ accentColor: '#0284c7' }}
+                    />
+                    <span>{col.label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="table-scroll" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, whiteSpace: 'nowrap' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                <th style={{ padding: '10px 10px', color: '#475569' }}>No</th>
+                {isColVisible('namaLengkap') && <th style={{ padding: '10px 10px', color: '#475569' }}>nama_lengkap</th>}
+                {isColVisible('nik') && <th style={{ padding: '10px 10px', color: '#475569' }}>nik</th>}
+                {isColVisible('sosial') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>Sosial</th>}
+                {isColVisible('produksi') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>Produksi</th>}
+                {isColVisible('distribusi') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>Distribusi</th>}
+                {isColVisible('neraca') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>Neraca</th>}
+                {isColVisible('epss') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>EPSS</th>}
+                {isColVisible('plsUmum') && <th style={{ padding: '10px 10px', color: '#0369a1', background: '#f0f9ff', textAlign: 'center' }}>PLS/Umum</th>}
+                {isColVisible('kecamatan') && <th style={{ padding: '10px 10px', color: '#475569' }}>kecamatan</th>}
+                {isColVisible('desaKelurahan') && <th style={{ padding: '10px 10px', color: '#475569' }}>desa_kelurahan</th>}
+                {isColVisible('provinsi') && <th style={{ padding: '10px 10px', color: '#475569' }}>provinsi</th>}
+                {isColVisible('kabupatenKota') && <th style={{ padding: '10px 10px', color: '#475569' }}>kabupaten_kota</th>}
+                {isColVisible('detailAlamat') && <th style={{ padding: '10px 10px', color: '#475569' }}>detail_alamat</th>}
+                {isColVisible('email') && <th style={{ padding: '10px 10px', color: '#475569' }}>email</th>}
+                {isColVisible('noTelepon') && <th style={{ padding: '10px 10px', color: '#475569' }}>no_telepon</th>}
+                {isColVisible('statusRoster') && <th style={{ padding: '10px 10px', color: '#475569' }}>status_roster</th>}
+                {isColVisible('statusUndangan') && <th style={{ padding: '10px 10px', color: '#475569' }}>status_undangan</th>}
+                {isColVisible('statusAkun') && <th style={{ padding: '10px 10px', color: '#475569' }}>status_akun</th>}
+                {isColVisible('provenanceTransfer') && <th style={{ padding: '10px 10px', color: '#475569' }}>provenance_transfer</th>}
+                {isColVisible('alasanPermintaan') && <th style={{ padding: '10px 10px', color: '#475569' }}>alasan_permintaan</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={visibleCount + 1} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Memuat data Seleksi Mitra...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={visibleCount + 1} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                    Tidak ada data pada tabel <code>pendaftaran_mitra</code>.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item, idx) => {
+                  const rowNo = (page - 1) * pageSize + idx + 1
+                  const anyChecked = item.sosial || item.produksi || item.distribusi || item.neraca || item.epss || item.plsUmum
+                  return (
+                    <tr
+                      key={`${item.no}-${item.nik}`}
+                      style={{
+                        borderBottom: '1px solid #f1f5f9',
+                        background: anyChecked ? '#f8fffc' : '#ffffff',
+                      }}
+                    >
+                      <td style={{ padding: '8px 10px', color: '#64748b' }}>{rowNo}</td>
+                      {isColVisible('namaLengkap') && <td style={{ padding: '8px 10px', fontWeight: 700, color: '#0f172a' }}>{item.namaLengkap}</td>}
+                      {isColVisible('nik') && <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.nik}</td>}
+                      {checklistCols.filter(c => isColVisible(c.key)).map(c => (
+                        <td key={c.key} style={{ padding: '8px 10px', textAlign: 'center', background: '#f8fcff' }}>
+                          <input
+                            type="checkbox"
+                            checked={item[c.key]}
+                            disabled={savingNo === item.no}
+                            onChange={() => toggleField(item, c.key)}
+                            aria-label={`${c.label} - ${item.namaLengkap}`}
+                            style={{ width: 17, height: 17, cursor: 'pointer', accentColor: '#0284c7' }}
+                          />
+                        </td>
+                      ))}
+                      {isColVisible('kecamatan') && <td style={{ padding: '8px 10px' }}>{item.kecamatan}</td>}
+                      {isColVisible('desaKelurahan') && <td style={{ padding: '8px 10px' }}>{item.desaKelurahan}</td>}
+                      {isColVisible('provinsi') && <td style={{ padding: '8px 10px' }}>{item.provinsi}</td>}
+                      {isColVisible('kabupatenKota') && <td style={{ padding: '8px 10px' }}>{item.kabupatenKota}</td>}
+                      {isColVisible('detailAlamat') && <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.detailAlamat}</td>}
+                      {isColVisible('email') && <td style={{ padding: '8px 10px' }}>{item.email}</td>}
+                      {isColVisible('noTelepon') && <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.noTelepon}</td>}
+                      {isColVisible('statusRoster') && <td style={{ padding: '8px 10px' }}>{item.statusRoster}</td>}
+                      {isColVisible('statusUndangan') && <td style={{ padding: '8px 10px' }}>{item.statusUndangan}</td>}
+                      {isColVisible('statusAkun') && <td style={{ padding: '8px 10px' }}>{item.statusAkun}</td>}
+                      {isColVisible('provenanceTransfer') && <td style={{ padding: '8px 10px' }}>{item.provenanceTransfer}</td>}
+                      {isColVisible('alasanPermintaan') && <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.alasanPermintaan}</td>}
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="table-footer" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <span>
+            Menampilkan {items.length} dari {total} mitra (Halaman {page} dari {totalPages})
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="outline" disabled={page <= 1 || loading} onClick={() => setPage(p => Math.max(1, p - 1))}>
+              Sebelumnya
+            </button>
+            <button className="outline" disabled={page >= totalPages || loading} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {importOpen && (
+        <div className="modal-backdrop" onClick={() => !importLoading && setImportOpen(false)}>
+          <div className="user-modal" style={{ maxWidth: 560 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow blue">IMPORT DATA CSV</p>
+                <h2>Import ke Tabel pendaftaran_mitra</h2>
+              </div>
+              <button className="close-modal" disabled={importLoading} onClick={() => setImportOpen(false)}>
+                <X />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                Unggah file CSV sesuai template: <code>nama_lengkap, nik, provinsi, kabupaten_kota, kecamatan, desa_kelurahan, detail_alamat, email, no_telepon, status_roster, status_undangan, status_akun, provenance_transfer, alasan_permintaan</code>.
+              </p>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={importLoading}
+                onChange={handleCsvChange}
+                style={{ padding: 10, border: '1px dashed #94a3b8', borderRadius: 8, background: '#f8fafc', fontSize: 13 }}
+              />
+              {importError && (
+                <div style={{ padding: '10px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 13 }}>
+                  {importError}
+                </div>
+              )}
+              {importRows.length > 0 && (
+                <div style={{ padding: '12px', borderRadius: 8, background: '#f0f9ff', border: '1px solid #bae6fd', fontSize: 13, color: '#0c4a6e' }}>
+                  <div><strong>File:</strong> {importFileName}</div>
+                  <div><strong>Jumlah baris:</strong> {importRows.length} baris</div>
+                  <div style={{ marginTop: 4, fontSize: 12, color: '#0369a1' }}>
+                    <strong>Kolom ({importHeaders.length}):</strong> {importHeaders.slice(0, 8).join(', ')}{importHeaders.length > 8 ? ', ...' : ''}
+                  </div>
+                </div>
+              )}
+              {importProgress && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600 }}>
+                    <span>Mengimpor...</span>
+                    <span>{importProgress.done} / {importProgress.total}</span>
+                  </div>
+                  <div style={{ width: '100%', height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div style={{ width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`, height: '100%', background: '#0284c7' }} />
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="modal-actions" style={{ marginTop: 16 }}>
+              <button className="outline" disabled={importLoading} onClick={() => setImportOpen(false)}>Batal</button>
+              <button className="primary" disabled={importLoading || importRows.length === 0} onClick={executeCsvImport}>
+                {importLoading ? 'Mengimpor...' : `Impor ${importRows.length || ''} Data`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
