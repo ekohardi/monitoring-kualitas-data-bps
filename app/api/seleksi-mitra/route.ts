@@ -111,7 +111,7 @@ export async function GET(request: Request) {
       const statsSql = `
         SELECT
           COUNT(*) AS total_all,
-          COUNT(DISTINCT COALESCE(NULLIF(NULLIF(TRIM(nik::text), ''), '-'), 'row_' || no::text)) FILTER (WHERE ${anySelectedExpr}) AS unique_selected_count,
+          COUNT(*) FILTER (WHERE ${anySelectedExpr}) AS unique_selected_count,
           COUNT(*) FILTER (WHERE ${trueExpr('sosial')}) AS sosial_count,
           COUNT(*) FILTER (WHERE ${trueExpr('produksi')}) AS produksi_count,
           COUNT(*) FILTER (WHERE ${trueExpr('distribusi')}) AS distribusi_count,
@@ -197,11 +197,9 @@ export async function GET(request: Request) {
   const totalAll = memoryStore.length
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
-  const uniqueSelectedCount = new Set(
-    memoryStore
-      .filter(i => i.sosial || i.produksi || i.distribusi || i.neraca || i.epss || i.plsUmum)
-      .map(i => (i.nik && i.nik !== '-' ? i.nik.trim() : `row_${i.no}`))
-  ).size
+  const uniqueSelectedCount = memoryStore.filter(
+    i => i.sosial || i.produksi || i.distribusi || i.neraca || i.epss || i.plsUmum
+  ).length
 
   return NextResponse.json(
     {
