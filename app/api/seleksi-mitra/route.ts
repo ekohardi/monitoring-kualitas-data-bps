@@ -106,10 +106,12 @@ export async function GET(request: Request) {
 
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : ''
 
+      const anySelectedExpr = `(${validBidangCols.map(c => trueExpr(c)).join(' OR ')})`
       const countSql = `SELECT COUNT(*) AS total FROM seleksi_mitra ${whereClause}`
       const statsSql = `
         SELECT
           COUNT(*) AS total_all,
+          COUNT(DISTINCT COALESCE(NULLIF(NULLIF(TRIM(nik::text), ''), '-'), 'row_' || no::text)) FILTER (WHERE ${anySelectedExpr}) AS unique_selected_count,
           COUNT(*) FILTER (WHERE ${trueExpr('sosial')}) AS sosial_count,
           COUNT(*) FILTER (WHERE ${trueExpr('produksi')}) AS produksi_count,
           COUNT(*) FILTER (WHERE ${trueExpr('distribusi')}) AS distribusi_count,
@@ -148,6 +150,7 @@ export async function GET(request: Request) {
           totalAll,
           summary: {
             totalAll,
+            uniqueSelected: parseInt(sRow.unique_selected_count || '0', 10),
             sosial: parseInt(sRow.sosial_count || '0', 10),
             produksi: parseInt(sRow.produksi_count || '0', 10),
             distribusi: parseInt(sRow.distribusi_count || '0', 10),
@@ -194,6 +197,12 @@ export async function GET(request: Request) {
   const totalAll = memoryStore.length
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
+  const uniqueSelectedCount = new Set(
+    memoryStore
+      .filter(i => i.sosial || i.produksi || i.distribusi || i.neraca || i.epss || i.plsUmum)
+      .map(i => (i.nik && i.nik !== '-' ? i.nik.trim() : `row_${i.no}`))
+  ).size
+
   return NextResponse.json(
     {
       data: filtered.slice(offset, offset + pageSize),
@@ -201,6 +210,7 @@ export async function GET(request: Request) {
       totalAll,
       summary: {
         totalAll,
+        uniqueSelected: uniqueSelectedCount,
         sosial: memoryStore.filter(i => i.sosial).length,
         produksi: memoryStore.filter(i => i.produksi).length,
         distribusi: memoryStore.filter(i => i.distribusi).length,

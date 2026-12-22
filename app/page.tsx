@@ -6012,6 +6012,7 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
   const [items, setItems] = useState<SeleksiMitraRecord[]>([])
   const [summary, setSummary] = useState({
     totalAll: 0,
+    uniqueSelected: 0,
     sosial: 0,
     produksi: 0,
     distribusi: 0,
@@ -6165,8 +6166,11 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
       if (json?.item) {
         setItems(prev => prev.map(r => (r.no === item.no ? json.item : r)))
       }
+      const wasAnySelected = item.sosial || item.produksi || item.distribusi || item.neraca || item.epss || item.plsUmum
+      const isAnySelected = updated.sosial || updated.produksi || updated.distribusi || updated.neraca || updated.epss || updated.plsUmum
       setSummary(prev => ({
         ...prev,
+        uniqueSelected: Math.max(0, prev.uniqueSelected + (wasAnySelected === isAnySelected ? 0 : isAnySelected ? 1 : -1)),
         [field]: prev[field] + (updated[field] ? 1 : -1),
       }))
       setToast(`Checklist ${item.namaLengkap} diperbarui`)
@@ -6338,6 +6342,10 @@ function SeleksiMitraPage({ currentUser }: { currentUser: any }) {
         <div className="panel" style={{ padding: '12px 14px' }}>
           <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Mitra</div>
           <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{summary.totalAll}</div>
+        </div>
+        <div className="panel" style={{ padding: '12px 14px', borderColor: '#bae6fd', background: '#f0f9ff' }}>
+          <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600 }}>Mitra Unik Selected</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#0369a1', marginTop: 4 }}>{summary.uniqueSelected}</div>
         </div>
         <div className="panel" style={{ padding: '12px 14px' }}>
           <div style={{ fontSize: 12, color: '#0284c7', fontWeight: 600 }}>Sosial</div>
