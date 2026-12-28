@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.25] - 2026-12-28 12:21 WIB | commit: 9c3c445
+- add kegiatan utama to text to edit (9c3c445)
+
 [1.01.24] - 2026-12-28 11:57 WIB | commit: d47d90c
 - add keterangan and kegiatan utama pengecekan usaha in menu (d47d90c)
 - add keterangan and kegiatan utama pengecekan usaha in menu (1955bb3)
