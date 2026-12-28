@@ -11,7 +11,7 @@ const ALL_MENU_OPTIONS: Array<{ id: Tab; label: string }> = [
   { id: 'dashboard', label: 'Ringkasan' },
   { id: 'kbli_check', label: 'KBLI Check' },
   { id: 'konfirmasi_kbli', label: 'Konfirmasi KBLI' },
-  { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja' },
+  { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja, Pendapatan, Keg Utama' },
   { id: 'seleksi_mitra', label: 'Seleksi Mitra' },
   { id: 'progress_check', label: 'Progress Check' },
   { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja' },
@@ -285,7 +285,7 @@ function App() {
         { id: 'dashboard' as Tab, label: 'Ringkasan', icon: LayoutDashboard },
         { id: 'kbli_check' as Tab, label: 'KBLI Check', icon: FileCheck2 },
         { id: 'konfirmasi_kbli' as Tab, label: 'Konfirmasi KBLI', icon: ShieldCheck },
-        { id: 'check_tenaga_kerja' as Tab, label: 'Check Tenaga Kerja', icon: Users },
+        { id: 'check_tenaga_kerja' as Tab, label: 'Check Tenaga Kerja, Pendapatan, Keg Utama', icon: Users },
         { id: 'seleksi_mitra' as Tab, label: 'Seleksi Mitra', icon: UserRoundCheck },
         { id: 'aktivasi_akun' as Tab, label: 'Konfirmasi Aktivasi', icon: UserRoundCheck },
         { id: 'users' as Tab, label: 'Manajemen Pengguna', icon: Users },
@@ -5442,7 +5442,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
         <div>
           <p className="eyebrow blue">VERIFIKASI TENAGA KERJA</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1>Check Tenaga Kerja</h1>
+            <h1>Check Tenaga Kerja, Pendapatan, Keg Utama</h1>
             <span
               style={{
                 background: isAdmin ? '#f0fdf4' : '#eff6ff',
