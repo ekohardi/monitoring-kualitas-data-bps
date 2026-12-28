@@ -1,5 +1,9 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.24] - 2026-12-28 11:57 WIB | commit: d47d90c
+- add keterangan and kegiatan utama pengecekan usaha in menu (d47d90c)
+- add keterangan and kegiatan utama pengecekan usaha in menu (1955bb3)
+
 [1.01.23] - 2026-12-22 11:50 WIB | commit: fc62f0d
 - add unique mitra by rows (fc62f0d)
 
