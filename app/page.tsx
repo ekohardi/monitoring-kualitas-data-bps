@@ -5183,7 +5183,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const [sudahCount, setSudahCount] = useState(0)
   const [belumCount, setBelumCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
-  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string; dibayar: string; tdkDibayar: string; pendapatan: string; gaji: string }>>({})
+  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string; dibayar: string; tdkDibayar: string; pendapatan: string; gaji: string; kegUtama: string }>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [toast, setToast] = useState('')
   const [importOpen, setImportOpen] = useState(false)
@@ -5279,11 +5279,12 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
       tdkDibayar: item.tkTdkDibayar !== null ? String(item.tkTdkDibayar) : '',
       pendapatan: item.pendapatan || '',
       gaji: item.gaji || '',
+      kegUtama: item.kegUtama || '',
     }
   }
 
-  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot' | 'dibayar' | 'tdkDibayar' | 'pendapatan' | 'gaji', val: string) {
-    const clean = field === 'pendapatan' || field === 'gaji' ? val : val.replace(/[^0-9]/g, '')
+  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot' | 'dibayar' | 'tdkDibayar' | 'pendapatan' | 'gaji' | 'kegUtama', val: string) {
+    const clean = field === 'pendapatan' || field === 'gaji' || field === 'kegUtama' ? val : val.replace(/[^0-9]/g, '')
     setDrafts(prev => {
       const cur = prev[item.id] || {
         lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
@@ -5293,6 +5294,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
         tdkDibayar: item.tkTdkDibayar !== null ? String(item.tkTdkDibayar) : '',
         pendapatan: item.pendapatan || '',
         gaji: item.gaji || '',
+        kegUtama: item.kegUtama || '',
       }
       const next = { ...cur, [field]: clean }
       if (field === 'lk' || field === 'pr') {
@@ -5306,7 +5308,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
 
   async function saveRow(item: CheckTenagaKerjaRecord) {
     const d = getDraft(item)
-    if (d.lk === '' && d.pr === '' && d.tot === '' && d.dibayar === '' && d.tdkDibayar === '' && !d.pendapatan.trim() && !d.gaji.trim()) {
+    if (d.lk === '' && d.pr === '' && d.tot === '' && d.dibayar === '' && d.tdkDibayar === '' && !d.pendapatan.trim() && !d.gaji.trim() && !d.kegUtama.trim()) {
       window.alert('Isi minimal satu kolom konfirmasi tenaga kerja terlebih dahulu.')
       return
     }
@@ -5326,6 +5328,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
           tkTdkDibayar: d.tdkDibayar === '' ? null : parseInt(d.tdkDibayar, 10),
           pendapatan: d.pendapatan,
           gaji: d.gaji,
+          kegUtama: d.kegUtama,
           username: item.username || currentUser?.username || '',
           confirmedBy,
         }),
@@ -5571,7 +5574,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                 {renderSortHeader('tk_tdk_dibayar', 'tk_tdk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('pendapatan', 'pendapatan', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('gaji', 'gaji', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('keg_utama', 'keg_utama')}
+                {renderSortHeader('keg_utama', 'keg_utama', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('biaya_produksi', 'biaya_produksi', { align: 'right' })}
                 {renderSortHeader('biaya_pembelian', 'biaya_pembelian', { align: 'right' })}
                 {renderSortHeader('operasional', 'operasional', { align: 'right' })}
@@ -5689,7 +5692,15 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                           style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
                         />
                       </td>
-                      <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.kegUtama || '-'}</td>
+                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                        <input
+                          type="text"
+                          value={d.kegUtama}
+                          onChange={e => updateDraft(item, 'kegUtama', e.target.value)}
+                          placeholder="Isi keg_utama..."
+                          style={{ width: 200, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12.5 }}
+                        />
+                      </td>
                       <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaProduksi || 0).toLocaleString('id-ID')}</td>
                       <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaPembelian || 0).toLocaleString('id-ID')}</td>
                       <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.operasional || 0).toLocaleString('id-ID')}</td>
