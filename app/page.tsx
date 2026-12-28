@@ -14,7 +14,7 @@ const ALL_MENU_OPTIONS: Array<{ id: Tab; label: string }> = [
   { id: 'check_tenaga_kerja', label: 'Check Tenaga Kerja, Pendapatan, Keg Utama' },
   { id: 'seleksi_mitra', label: 'Seleksi Mitra' },
   { id: 'progress_check', label: 'Progress Check' },
-  { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja' },
+  { id: 'progress_tenaga_kerja', label: 'Progress Check Tenaga Kerja, Pendapatan and Keg Utama' },
   { id: 'progress_konfirmasi_kbli', label: 'Progress Konfirmasi KBLI' },
   { id: 'aktivasi_akun', label: 'Konfirmasi Aktivasi' },
   { id: 'users', label: 'Manajemen Pengguna' },
@@ -299,7 +299,7 @@ function App() {
       [
         { id: 'progress_check' as Tab, label: 'Progress Check' },
         { id: 'progress_konfirmasi_kbli' as Tab, label: 'Progress Konfirmasi KBLI' },
-        { id: 'progress_tenaga_kerja' as Tab, label: 'Progress Check Tenaga Kerja' },
+        { id: 'progress_tenaga_kerja' as Tab, label: 'Progress Check Tenaga Kerja, Pendapatan and Keg Utama' },
       ].filter(item => canAccessMenu(item.id)),
     [canAccessMenu]
   )
@@ -5863,7 +5863,7 @@ function ProgressTenagaKerjaPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow blue">MONITORING PROGRESS</p>
-          <h1>Progress Check Tenaga Kerja</h1>
+          <h1>Progress Check Tenaga Kerja, Pendapatan and Keg Utama</h1>
           <p className="muted">Rekapitulasi target, progress, sisa, dan persentase pengecekan tenaga kerja seluruh pegawai.</p>
         </div>
         <button className="outline" onClick={loadProgress} disabled={loading}>
