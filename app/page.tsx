@@ -5146,6 +5146,13 @@ type CheckTenagaKerjaRecord = {
   tkTdkDibayar: number | null
   pendapatan: string
   gaji: string
+  kegUtama: string
+  biayaProduksi: number
+  biayaPembelian: number
+  operasional: number
+  nonOperasional: number
+  totalPengeluaran: number
+  keterangan: string
   username: string
   status: string
   isConfirmed: boolean
@@ -5349,11 +5356,15 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     const headers = [
       'assignment_id', 'code_identity', 'KEC', 'DESA', 'kategori', 'kbli_akhir',
       'nama_usaha', 'skala_usaha', 'tahun_operasi', 'tk_laki', 'tk_pr', 'total_tk_jkn',
-      'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'tk_dibayar', 'tk_tdk_dibayar', 'pendapatan', 'gaji', 'username',
+      'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'tk_dibayar', 'tk_tdk_dibayar', 'pendapatan', 'gaji',
+      'keg_utama', 'biaya_produksi', 'biaya_pembelian', 'operasional', 'non_operasional', 'total_pengeluaran', 'keterangan',
+      'username',
     ]
     const sample = [
       'TBN-TK-010', '3523010010', 'Bancar', 'Bulu Meduro', 'G', '47111',
-      'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', '', '', '15000000', '4500000', 'dwi.santoso',
+      'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', '', '', '15000000', '4500000',
+      'Perdagangan eceran barang kelontong', '0', '8000000', '1500000', '200000', '9700000', 'Sesuai kondisi lapangan',
+      'dwi.santoso',
     ]
     const csvContent = `${headers.join(',')}\n${sample.map(v => `"${v}"`).join(',')}\n`
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -5560,6 +5571,13 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                 {renderSortHeader('tk_tdk_dibayar', 'tk_tdk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('pendapatan', 'pendapatan', { bg: '#f0f9ff', color: '#0369a1' })}
                 {renderSortHeader('gaji', 'gaji', { bg: '#f0f9ff', color: '#0369a1' })}
+                {renderSortHeader('keg_utama', 'keg_utama')}
+                {renderSortHeader('biaya_produksi', 'biaya_produksi', { align: 'right' })}
+                {renderSortHeader('biaya_pembelian', 'biaya_pembelian', { align: 'right' })}
+                {renderSortHeader('operasional', 'operasional', { align: 'right' })}
+                {renderSortHeader('non_operasional', 'non_operasional', { align: 'right' })}
+                {renderSortHeader('total_pengeluaran', 'total_pengeluaran', { align: 'right' })}
+                {renderSortHeader('keterangan', 'keterangan')}
                 {renderSortHeader('username', 'username')}
                 {renderSortHeader('status', 'Status / Aksi')}
               </tr>
@@ -5567,13 +5585,13 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={22} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={29} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Memuat data Check Tenaga Kerja...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={22} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={29} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Tidak ada data pada tabel <code>konfirmasi_tenaga_kerja</code>.
                   </td>
                 </tr>
@@ -5671,6 +5689,13 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                           style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
                         />
                       </td>
+                      <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.kegUtama || '-'}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaProduksi || 0).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaPembelian || 0).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.operasional || 0).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.nonOperasional || 0).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{Number(item.totalPengeluaran || 0).toLocaleString('id-ID')}</td>
+                      <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.keterangan || '-'}</td>
                       <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
                         {item.username || '-'}
                       </td>

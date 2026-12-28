@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, integer, numeric, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -176,6 +176,13 @@ export const konfirmasiTenagaKerja = pgTable('konfirmasi_tenaga_kerja', {
   tkTdkDibayar: integer('tk_tdk_dibayar'),
   pendapatan: text('pendapatan'),
   gaji: text('gaji'),
+  kegUtama: text('keg_utama'),
+  biayaProduksi: numeric('biaya_produksi', { precision: 18, scale: 2 }).default('0'),
+  biayaPembelian: numeric('biaya_pembelian', { precision: 18, scale: 2 }).default('0'),
+  operasional: numeric('operasional', { precision: 18, scale: 2 }).default('0'),
+  nonOperasional: numeric('non_operasional', { precision: 18, scale: 2 }).default('0'),
+  totalPengeluaran: numeric('total_pengeluaran', { precision: 18, scale: 2 }).default('0'),
+  keterangan: text('keterangan'),
   username: text('username'),
   status: text('status').default('Belum Dicek'),
   confirmedBy: text('confirmed_by'),

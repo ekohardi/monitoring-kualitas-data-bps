@@ -21,6 +21,15 @@ function toIntOrNull(val: any): number | null {
   return isNaN(parsed) ? null : parsed
 }
 
+function toNumOrNull(val: any): number | null {
+  if (val === undefined || val === null) return null
+  const s = String(val).trim()
+  if (!s || s === '-') return null
+  const normalized = s.includes(',') && !s.includes('.') ? s.replace(',', '.') : s.replace(/,/g, '')
+  const num = Number(normalized)
+  return !isNaN(num) && isFinite(num) ? num : null
+}
+
 function mapRow(row: Record<string, any>, fallbackIdx = 0) {
   const id = row.id ?? fallbackIdx + 1
   const tkLaki = toIntOrNull(row.tk_laki) ?? 0
@@ -61,6 +70,13 @@ function mapRow(row: Record<string, any>, fallbackIdx = 0) {
     tkTdkDibayar: toIntOrNull(row.tk_tdk_dibayar),
     pendapatan: str(row.pendapatan),
     gaji: str(row.gaji),
+    kegUtama: str(row.keg_utama),
+    biayaProduksi: toNumOrNull(row.biaya_produksi) ?? 0,
+    biayaPembelian: toNumOrNull(row.biaya_pembelian) ?? 0,
+    operasional: toNumOrNull(row.operasional) ?? 0,
+    nonOperasional: toNumOrNull(row.non_operasional) ?? 0,
+    totalPengeluaran: toNumOrNull(row.total_pengeluaran) ?? 0,
+    keterangan: str(row.keterangan),
     username: str(row.username),
     status: isConfirmed ? 'Sudah Dicek' : 'Belum Dicek',
     isConfirmed,
@@ -97,6 +113,13 @@ async function ensureTkColumns() {
         tk_tdk_dibayar INTEGER,
         pendapatan TEXT,
         gaji TEXT,
+        keg_utama TEXT,
+        biaya_produksi NUMERIC(18, 2) DEFAULT 0,
+        biaya_pembelian NUMERIC(18, 2) DEFAULT 0,
+        operasional NUMERIC(18, 2) DEFAULT 0,
+        non_operasional NUMERIC(18, 2) DEFAULT 0,
+        total_pengeluaran NUMERIC(18, 2) DEFAULT 0,
+        keterangan TEXT,
         username TEXT,
         status TEXT DEFAULT 'Belum Dicek',
         confirmed_by TEXT,
@@ -126,6 +149,13 @@ async function ensureTkColumns() {
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_tdk_dibayar INTEGER`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS pendapatan TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS gaji TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS keg_utama TEXT`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS biaya_produksi NUMERIC(18, 2) DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS biaya_pembelian NUMERIC(18, 2) DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS operasional NUMERIC(18, 2) DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS non_operasional NUMERIC(18, 2) DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_pengeluaran NUMERIC(18, 2) DEFAULT 0`,
+      `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS keterangan TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek'`,
       `ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT`,
@@ -185,6 +215,13 @@ export async function GET(request: Request) {
     tk_tdk_dibayar: 'tk_tdk_dibayar',
     pendapatan: 'pendapatan',
     gaji: 'gaji',
+    keg_utama: 'keg_utama',
+    biaya_produksi: 'biaya_produksi',
+    biaya_pembelian: 'biaya_pembelian',
+    operasional: 'operasional',
+    non_operasional: 'non_operasional',
+    total_pengeluaran: 'total_pengeluaran',
+    keterangan: 'keterangan',
     username: 'username',
     status: `(CASE WHEN tk_laki_konfirm IS NOT NULL OR tk_pr_konfirm IS NOT NULL OR total_tk_konfirm IS NOT NULL OR COALESCE(status, '') ILIKE '%sudah%' THEN 1 ELSE 0 END)`,
   }
@@ -231,6 +268,8 @@ export async function GET(request: Request) {
           COALESCE(kbli_akhir, '') ILIKE $${idx} OR
           COALESCE(nama_usaha, '') ILIKE $${idx} OR
           COALESCE(skala_usaha, '') ILIKE $${idx} OR
+          COALESCE(keg_utama, '') ILIKE $${idx} OR
+          COALESCE(keterangan, '') ILIKE $${idx} OR
           COALESCE(username, '') ILIKE $${idx}
         )`)
       }
@@ -353,7 +392,7 @@ export async function GET(request: Request) {
   if (search) {
     const q = search.toLowerCase()
     filtered = filtered.filter(item =>
-      [item.assignmentId, item.codeIdentity, item.kec, item.desa, item.kategori, item.kbliAkhir, item.namaUsaha, item.skalaUsaha, item.username]
+      [item.assignmentId, item.codeIdentity, item.kec, item.desa, item.kategori, item.kbliAkhir, item.namaUsaha, item.skalaUsaha, item.kegUtama, item.keterangan, item.username]
         .some(v => (v || '').toLowerCase().includes(q))
     )
   }
@@ -396,6 +435,13 @@ export async function GET(request: Request) {
     tk_tdk_dibayar: 'tkTdkDibayar',
     pendapatan: 'pendapatan',
     gaji: 'gaji',
+    keg_utama: 'kegUtama',
+    biaya_produksi: 'biayaProduksi',
+    biaya_pembelian: 'biayaPembelian',
+    operasional: 'operasional',
+    non_operasional: 'nonOperasional',
+    total_pengeluaran: 'totalPengeluaran',
+    keterangan: 'keterangan',
     username: 'username',
     status: 'status',
   }
@@ -499,6 +545,13 @@ export async function POST(request: Request) {
           tk_tdk_dibayar: toIntOrNull(get(['tk_tdk_dibayar', 'tktdkdibayar', 'tk_tidak_dibayar'])),
           pendapatan: get(['pendapatan', 'omzet', 'revenue']),
           gaji: get(['gaji', 'salary', 'upah']),
+          keg_utama: get(['keg_utama', 'kegutama', 'kegiatan_utama', 'kegiatanutama']),
+          biaya_produksi: toNumOrNull(get(['biaya_produksi', 'biayaproduksi'])) ?? 0,
+          biaya_pembelian: toNumOrNull(get(['biaya_pembelian', 'biayapembelian'])) ?? 0,
+          operasional: toNumOrNull(get(['operasional'])) ?? 0,
+          non_operasional: toNumOrNull(get(['non_operasional', 'nonoperasional'])) ?? 0,
+          total_pengeluaran: toNumOrNull(get(['total_pengeluaran', 'totalpengeluaran'])) ?? 0,
+          keterangan: get(['keterangan', 'ket']),
           username: get(['username', 'user_name', 'user']),
           status: tkLK !== null || tkPK !== null || tkTotK !== null ? 'Sudah Dicek' : 'Belum Dicek',
         }
@@ -542,13 +595,22 @@ export async function POST(request: Request) {
                 tk_tdk_dibayar = COALESCE($16, tk_tdk_dibayar),
                 pendapatan = COALESCE(NULLIF($17, ''), pendapatan),
                 gaji = COALESCE(NULLIF($18, ''), gaji),
-                username = COALESCE(NULLIF($19, ''), username),
+                keg_utama = COALESCE(NULLIF($19, ''), keg_utama),
+                biaya_produksi = COALESCE($20, biaya_produksi),
+                biaya_pembelian = COALESCE($21, biaya_pembelian),
+                operasional = COALESCE($22, operasional),
+                non_operasional = COALESCE($23, non_operasional),
+                total_pengeluaran = COALESCE($24, total_pengeluaran),
+                keterangan = COALESCE(NULLIF($25, ''), keterangan),
+                username = COALESCE(NULLIF($26, ''), username),
                 updated_at = CURRENT_TIMESTAMP
-              WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($20))`,
+              WHERE LOWER(TRIM(assignment_id)) = LOWER(TRIM($27))`,
               [
                 r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir, r.nama_usaha,
                 r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
-                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.tk_dibayar, r.tk_tdk_dibayar, r.pendapatan, r.gaji, r.username, r.assignment_id,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.tk_dibayar, r.tk_tdk_dibayar,
+                r.pendapatan, r.gaji, r.keg_utama, r.biaya_produksi, r.biaya_pembelian,
+                r.operasional, r.non_operasional, r.total_pengeluaran, r.keterangan, r.username, r.assignment_id,
               ]
             )
             updatedCount++
@@ -557,12 +619,16 @@ export async function POST(request: Request) {
               `INSERT INTO konfirmasi_tenaga_kerja (
                 assignment_id, code_identity, kec, desa, kategori, kbli_akhir,
                 nama_usaha, skala_usaha, tahun_operasi, tk_laki, tk_pr, total_tk_jkn,
-                tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, tk_dibayar, tk_tdk_dibayar, pendapatan, gaji, username, status
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+                tk_laki_konfirm, tk_pr_konfirm, total_tk_konfirm, tk_dibayar, tk_tdk_dibayar,
+                pendapatan, gaji, keg_utama, biaya_produksi, biaya_pembelian, operasional, non_operasional, total_pengeluaran, keterangan,
+                username, status
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
               [
                 r.assignment_id, r.code_identity, r.kec, r.desa, r.kategori, r.kbli_akhir,
                 r.nama_usaha, r.skala_usaha, r.tahun_operasi, r.tk_laki, r.tk_pr, r.total_tk_jkn,
-                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.tk_dibayar, r.tk_tdk_dibayar, r.pendapatan, r.gaji, r.username, r.status,
+                r.tk_laki_konfirm, r.tk_pr_konfirm, r.total_tk_konfirm, r.tk_dibayar, r.tk_tdk_dibayar,
+                r.pendapatan, r.gaji, r.keg_utama, r.biaya_produksi, r.biaya_pembelian, r.operasional, r.non_operasional, r.total_pengeluaran, r.keterangan,
+                r.username, r.status,
               ]
             )
             createdCount++

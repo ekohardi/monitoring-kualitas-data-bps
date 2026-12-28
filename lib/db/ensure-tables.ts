@@ -541,6 +541,13 @@ export async function ensureTables() {
         tk_tdk_dibayar INTEGER,
         pendapatan TEXT,
         gaji TEXT,
+        keg_utama TEXT,
+        biaya_produksi NUMERIC(18, 2) DEFAULT 0,
+        biaya_pembelian NUMERIC(18, 2) DEFAULT 0,
+        operasional NUMERIC(18, 2) DEFAULT 0,
+        non_operasional NUMERIC(18, 2) DEFAULT 0,
+        total_pengeluaran NUMERIC(18, 2) DEFAULT 0,
+        keterangan TEXT,
         username TEXT,
         status TEXT DEFAULT 'Belum Dicek',
         confirmed_by TEXT,
@@ -557,6 +564,13 @@ export async function ensureTables() {
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS tk_tdk_dibayar INTEGER;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS pendapatan TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS gaji TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS keg_utama TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS biaya_produksi NUMERIC(18, 2) DEFAULT 0;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS biaya_pembelian NUMERIC(18, 2) DEFAULT 0;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS operasional NUMERIC(18, 2) DEFAULT 0;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS non_operasional NUMERIC(18, 2) DEFAULT 0;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_pengeluaran NUMERIC(18, 2) DEFAULT 0;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS keterangan TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek';
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT;
