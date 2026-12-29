@@ -3721,6 +3721,72 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
   const [importLoading, setImportLoading] = useState(false)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
   const [importError, setImportError] = useState('')
+  const [colMenuOpen, setColMenuOpen] = useState(false)
+
+  const allColumns = useMemo(() => [
+    { id: 'assignmentId', label: 'assignment_id' },
+    { id: 'codeIdentity', label: 'code_identity' },
+    { id: 'kec', label: 'KEC' },
+    { id: 'desa', label: 'DESA' },
+    { id: 'kategori', label: 'kategori' },
+    { id: 'kbliAkhir', label: 'kbli_akhir' },
+    { id: 'namaUsaha', label: 'nama_usaha' },
+    { id: 'skalaUsaha', label: 'skala_usaha' },
+    { id: 'tahunOperasi', label: 'tahun_operasi' },
+    { id: 'tkLaki', label: 'tk_laki' },
+    { id: 'tkPr', label: 'tk_pr' },
+    { id: 'totalTkJkn', label: 'total_tk_jkn' },
+    { id: 'tkLakiKonfirm', label: 'tk_laki_konfirm' },
+    { id: 'tkPrKonfirm', label: 'tk_pr_konfirm' },
+    { id: 'totalTkKonfirm', label: 'total_tk_konfirm' },
+    { id: 'tkDibayar', label: 'tk_dibayar' },
+    { id: 'tkTdkDibayar', label: 'tk_tdk_dibayar' },
+    { id: 'pendapatan', label: 'pendapatan' },
+    { id: 'gaji', label: 'gaji' },
+    { id: 'kegUtama', label: 'keg_utama' },
+    { id: 'biayaProduksi', label: 'biaya_produksi' },
+    { id: 'biayaPembelian', label: 'biaya_pembelian' },
+    { id: 'operasional', label: 'operasional' },
+    { id: 'nonOperasional', label: 'non_operasional' },
+    { id: 'totalPengeluaran', label: 'total_pengeluaran' },
+    { id: 'keterangan', label: 'keterangan' },
+    { id: 'username', label: 'username' },
+  ], [])
+
+  const [visibleCols, setVisibleCols] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    allColumns.forEach(c => { initial[c.id] = true })
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('check_tenaga_kerja_visible_cols')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (parsed && typeof parsed === 'object') {
+            return { ...initial, ...parsed }
+          }
+        }
+      } catch {}
+    }
+    return initial
+  })
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('check_tenaga_kerja_visible_cols', JSON.stringify(visibleCols))
+      } catch {}
+    }
+  }, [visibleCols])
+
+  useEffect(() => {
+    if (!colMenuOpen) return
+    const close = () => setColMenuOpen(false)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [colMenuOpen])
+
+  const isColVisible = (id: string) => visibleCols[id] !== false
+  const visibleCount = allColumns.filter(c => isColVisible(c.id)).length
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -5194,6 +5260,72 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const [importLoading, setImportLoading] = useState(false)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
   const [importError, setImportError] = useState('')
+  const [colMenuOpen, setColMenuOpen] = useState(false)
+
+  const allColumns = useMemo(() => [
+    { id: 'assignmentId', label: 'assignment_id' },
+    { id: 'codeIdentity', label: 'code_identity' },
+    { id: 'kec', label: 'KEC' },
+    { id: 'desa', label: 'DESA' },
+    { id: 'kategori', label: 'kategori' },
+    { id: 'kbliAkhir', label: 'kbli_akhir' },
+    { id: 'namaUsaha', label: 'nama_usaha' },
+    { id: 'skalaUsaha', label: 'skala_usaha' },
+    { id: 'tahunOperasi', label: 'tahun_operasi' },
+    { id: 'tkLaki', label: 'tk_laki' },
+    { id: 'tkPr', label: 'tk_pr' },
+    { id: 'totalTkJkn', label: 'total_tk_jkn' },
+    { id: 'tkLakiKonfirm', label: 'tk_laki_konfirm' },
+    { id: 'tkPrKonfirm', label: 'tk_pr_konfirm' },
+    { id: 'totalTkKonfirm', label: 'total_tk_konfirm' },
+    { id: 'tkDibayar', label: 'tk_dibayar' },
+    { id: 'tkTdkDibayar', label: 'tk_tdk_dibayar' },
+    { id: 'pendapatan', label: 'pendapatan' },
+    { id: 'gaji', label: 'gaji' },
+    { id: 'kegUtama', label: 'keg_utama' },
+    { id: 'biayaProduksi', label: 'biaya_produksi' },
+    { id: 'biayaPembelian', label: 'biaya_pembelian' },
+    { id: 'operasional', label: 'operasional' },
+    { id: 'nonOperasional', label: 'non_operasional' },
+    { id: 'totalPengeluaran', label: 'total_pengeluaran' },
+    { id: 'keterangan', label: 'keterangan' },
+    { id: 'username', label: 'username' },
+  ], [])
+
+  const [visibleCols, setVisibleCols] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    allColumns.forEach(c => { initial[c.id] = true })
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('check_tenaga_kerja_visible_cols')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (parsed && typeof parsed === 'object') {
+            return { ...initial, ...parsed }
+          }
+        }
+      } catch {}
+    }
+    return initial
+  })
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('check_tenaga_kerja_visible_cols', JSON.stringify(visibleCols))
+      } catch {}
+    }
+  }, [visibleCols])
+
+  useEffect(() => {
+    if (!colMenuOpen) return
+    const close = () => setColMenuOpen(false)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [colMenuOpen])
+
+  const isColVisible = (id: string) => visibleCols[id] !== false
+  const visibleCount = allColumns.filter(c => isColVisible(c.id)).length
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -5549,6 +5681,91 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             <option value={50}>50 / hal</option>
             <option value={100}>100 / hal</option>
           </select>
+          <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => setColMenuOpen(o => !o)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <Eye style={{ width: 15, height: 15 }} /> Pilih Kolom ({visibleCount}/{allColumns.length})
+              <ChevronDown style={{ width: 14, height: 14 }} />
+            </button>
+            {colMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 6px)',
+                  width: 260,
+                  maxHeight: 360,
+                  overflowY: 'auto',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 10,
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                  padding: 10,
+                  zIndex: 40,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 6, paddingBottom: 6, borderBottom: '1px solid #e2e8f0' }}>
+                  <button
+                    type="button"
+                    className="outline"
+                    style={{ flex: 1, fontSize: 11, padding: '4px 6px' }}
+                    onClick={() => {
+                      const next: Record<string, boolean> = {}
+                      allColumns.forEach(c => { next[c.id] = true })
+                      setVisibleCols(next)
+                    }}
+                  >
+                    Semua
+                  </button>
+                  <button
+                    type="button"
+                    className="outline"
+                    style={{ flex: 1, fontSize: 11, padding: '4px 6px' }}
+                    onClick={() => {
+                      const compact = new Set(['namaUsaha', 'kec', 'desa', 'totalTkJkn', 'tkLakiKonfirm', 'tkPrKonfirm', 'totalTkKonfirm', 'pendapatan', 'gaji', 'kegUtama', 'totalPengeluaran', 'username'])
+                      const next: Record<string, boolean> = {}
+                      allColumns.forEach(c => { next[c.id] = compact.has(c.id) })
+                      setVisibleCols(next)
+                    }}
+                  >
+                    Ringkas
+                  </button>
+                </div>
+                {allColumns.map(col => (
+                  <label
+                    key={col.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12.5,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                      padding: '2px 4px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isColVisible(col.id)}
+                      onChange={() =>
+                        setVisibleCols(prev => ({ ...prev, [col.id]: !(prev[col.id] !== false) }))
+                      }
+                      style={{ accentColor: '#0284c7' }}
+                    />
+                    <span>{col.label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="table-scroll" style={{ overflowX: 'auto' }}>
@@ -5556,46 +5773,46 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
                 {renderSortHeader('id', 'No')}
-                {renderSortHeader('assignment_id', 'assignment_id')}
-                {renderSortHeader('code_identity', 'code_identity')}
-                {renderSortHeader('kec', 'KEC')}
-                {renderSortHeader('desa', 'DESA')}
-                {renderSortHeader('kategori', 'kategori')}
-                {renderSortHeader('kbli_akhir', 'kbli_akhir')}
-                {renderSortHeader('nama_usaha', 'nama_usaha')}
-                {renderSortHeader('skala_usaha', 'skala_usaha')}
-                {renderSortHeader('tahun_operasi', 'tahun_operasi')}
-                {renderSortHeader('tk_laki', 'tk_laki', { align: 'right' })}
-                {renderSortHeader('tk_pr', 'tk_pr', { align: 'right' })}
-                {renderSortHeader('total_tk_jkn', 'total_tk_jkn', { align: 'right' })}
-                {renderSortHeader('tk_laki_konfirm', 'tk_laki_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('tk_pr_konfirm', 'tk_pr_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('total_tk_konfirm', 'total_tk_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('tk_dibayar', 'tk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('tk_tdk_dibayar', 'tk_tdk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('pendapatan', 'pendapatan', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('gaji', 'gaji', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('keg_utama', 'keg_utama', { bg: '#f0f9ff', color: '#0369a1' })}
-                {renderSortHeader('biaya_produksi', 'biaya_produksi', { align: 'right' })}
-                {renderSortHeader('biaya_pembelian', 'biaya_pembelian', { align: 'right' })}
-                {renderSortHeader('operasional', 'operasional', { align: 'right' })}
-                {renderSortHeader('non_operasional', 'non_operasional', { align: 'right' })}
-                {renderSortHeader('total_pengeluaran', 'total_pengeluaran', { align: 'right' })}
-                {renderSortHeader('keterangan', 'keterangan')}
-                {renderSortHeader('username', 'username')}
+                {isColVisible('assignmentId') && renderSortHeader('assignment_id', 'assignment_id')}
+                {isColVisible('codeIdentity') && renderSortHeader('code_identity', 'code_identity')}
+                {isColVisible('kec') && renderSortHeader('kec', 'KEC')}
+                {isColVisible('desa') && renderSortHeader('desa', 'DESA')}
+                {isColVisible('kategori') && renderSortHeader('kategori', 'kategori')}
+                {isColVisible('kbliAkhir') && renderSortHeader('kbli_akhir', 'kbli_akhir')}
+                {isColVisible('namaUsaha') && renderSortHeader('nama_usaha', 'nama_usaha')}
+                {isColVisible('skalaUsaha') && renderSortHeader('skala_usaha', 'skala_usaha')}
+                {isColVisible('tahunOperasi') && renderSortHeader('tahun_operasi', 'tahun_operasi')}
+                {isColVisible('tkLaki') && renderSortHeader('tk_laki', 'tk_laki', { align: 'right' })}
+                {isColVisible('tkPr') && renderSortHeader('tk_pr', 'tk_pr', { align: 'right' })}
+                {isColVisible('totalTkJkn') && renderSortHeader('total_tk_jkn', 'total_tk_jkn', { align: 'right' })}
+                {isColVisible('tkLakiKonfirm') && renderSortHeader('tk_laki_konfirm', 'tk_laki_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('tkPrKonfirm') && renderSortHeader('tk_pr_konfirm', 'tk_pr_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('totalTkKonfirm') && renderSortHeader('total_tk_konfirm', 'total_tk_konfirm', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('tkDibayar') && renderSortHeader('tk_dibayar', 'tk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('tkTdkDibayar') && renderSortHeader('tk_tdk_dibayar', 'tk_tdk_dibayar', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('pendapatan') && renderSortHeader('pendapatan', 'pendapatan', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('gaji') && renderSortHeader('gaji', 'gaji', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('kegUtama') && renderSortHeader('keg_utama', 'keg_utama', { bg: '#f0f9ff', color: '#0369a1' })}
+                {isColVisible('biayaProduksi') && renderSortHeader('biaya_produksi', 'biaya_produksi', { align: 'right' })}
+                {isColVisible('biayaPembelian') && renderSortHeader('biaya_pembelian', 'biaya_pembelian', { align: 'right' })}
+                {isColVisible('operasional') && renderSortHeader('operasional', 'operasional', { align: 'right' })}
+                {isColVisible('nonOperasional') && renderSortHeader('non_operasional', 'non_operasional', { align: 'right' })}
+                {isColVisible('totalPengeluaran') && renderSortHeader('total_pengeluaran', 'total_pengeluaran', { align: 'right' })}
+                {isColVisible('keterangan') && renderSortHeader('keterangan', 'keterangan')}
+                {isColVisible('username') && renderSortHeader('username', 'username')}
                 {renderSortHeader('status', 'Status / Aksi')}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={29} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={visibleCount + 2} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Memuat data Check Tenaga Kerja...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={29} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={visibleCount + 2} style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
                     Tidak ada data pada tabel <code>konfirmasi_tenaga_kerja</code>.
                   </td>
                 </tr>
@@ -5613,104 +5830,122 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                       }}
                     >
                       <td style={{ padding: '8px 10px', color: '#64748b' }}>{rowNo}</td>
-                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.assignmentId}</td>
-                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.codeIdentity}</td>
-                      <td style={{ padding: '8px 10px' }}>{item.kec}</td>
-                      <td style={{ padding: '8px 10px' }}>{item.desa}</td>
-                      <td style={{ padding: '8px 10px' }}>{item.kategori}</td>
-                      <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.kbliAkhir}</td>
-                      <td style={{ padding: '8px 10px', fontWeight: 600, maxWidth: 220, whiteSpace: 'normal' }}>{item.namaUsaha}</td>
-                      <td style={{ padding: '8px 10px' }}>{item.skalaUsaha}</td>
-                      <td style={{ padding: '8px 10px' }}>{item.tahunOperasi}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkLaki}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkPr}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>{item.totalTkJkn}</td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={d.lk}
-                          onChange={e => updateDraft(item, 'lk', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={d.pr}
-                          onChange={e => updateDraft(item, 'pr', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={d.tot}
-                          onChange={e => updateDraft(item, 'tot', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 74, padding: '5px 7px', borderRadius: 6, border: '1px solid #93c5fd', background: '#fff', textAlign: 'right', fontWeight: 700, fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={d.dibayar}
-                          onChange={e => updateDraft(item, 'dibayar', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={d.tdkDibayar}
-                          onChange={e => updateDraft(item, 'tdkDibayar', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          value={d.pendapatan}
-                          onChange={e => updateDraft(item, 'pendapatan', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          value={d.gaji}
-                          onChange={e => updateDraft(item, 'gaji', e.target.value)}
-                          placeholder="0"
-                          style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
-                        <input
-                          type="text"
-                          value={d.kegUtama}
-                          onChange={e => updateDraft(item, 'kegUtama', e.target.value)}
-                          placeholder="Isi keg_utama..."
-                          style={{ width: 200, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12.5 }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaProduksi || 0).toLocaleString('id-ID')}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaPembelian || 0).toLocaleString('id-ID')}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.operasional || 0).toLocaleString('id-ID')}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.nonOperasional || 0).toLocaleString('id-ID')}</td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{Number(item.totalPengeluaran || 0).toLocaleString('id-ID')}</td>
-                      <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.keterangan || '-'}</td>
-                      <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
-                        {item.username || '-'}
-                      </td>
+                      {isColVisible('assignmentId') && <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.assignmentId}</td>}
+                      {isColVisible('codeIdentity') && <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.codeIdentity}</td>}
+                      {isColVisible('kec') && <td style={{ padding: '8px 10px' }}>{item.kec}</td>}
+                      {isColVisible('desa') && <td style={{ padding: '8px 10px' }}>{item.desa}</td>}
+                      {isColVisible('kategori') && <td style={{ padding: '8px 10px' }}>{item.kategori}</td>}
+                      {isColVisible('kbliAkhir') && <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{item.kbliAkhir}</td>}
+                      {isColVisible('namaUsaha') && <td style={{ padding: '8px 10px', fontWeight: 600, maxWidth: 220, whiteSpace: 'normal' }}>{item.namaUsaha}</td>}
+                      {isColVisible('skalaUsaha') && <td style={{ padding: '8px 10px' }}>{item.skalaUsaha}</td>}
+                      {isColVisible('tahunOperasi') && <td style={{ padding: '8px 10px' }}>{item.tahunOperasi}</td>}
+                      {isColVisible('tkLaki') && <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkLaki}</td>}
+                      {isColVisible('tkPr') && <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600 }}>{item.tkPr}</td>}
+                      {isColVisible('totalTkJkn') && <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>{item.totalTkJkn}</td>}
+                      {isColVisible('tkLakiKonfirm') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={d.lk}
+                            onChange={e => updateDraft(item, 'lk', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('tkPrKonfirm') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={d.pr}
+                            onChange={e => updateDraft(item, 'pr', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('totalTkKonfirm') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={d.tot}
+                            onChange={e => updateDraft(item, 'tot', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 74, padding: '5px 7px', borderRadius: 6, border: '1px solid #93c5fd', background: '#fff', textAlign: 'right', fontWeight: 700, fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('tkDibayar') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={d.dibayar}
+                            onChange={e => updateDraft(item, 'dibayar', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('tkTdkDibayar') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={d.tdkDibayar}
+                            onChange={e => updateDraft(item, 'tdkDibayar', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 68, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('pendapatan') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            value={d.pendapatan}
+                            onChange={e => updateDraft(item, 'pendapatan', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('gaji') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            value={d.gaji}
+                            onChange={e => updateDraft(item, 'gaji', e.target.value)}
+                            placeholder="0"
+                            style={{ width: 110, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', textAlign: 'right', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('kegUtama') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            value={d.kegUtama}
+                            onChange={e => updateDraft(item, 'kegUtama', e.target.value)}
+                            placeholder="Isi keg_utama..."
+                            style={{ width: 200, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
+                      {isColVisible('biayaProduksi') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaProduksi || 0).toLocaleString('id-ID')}</td>}
+                      {isColVisible('biayaPembelian') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.biayaPembelian || 0).toLocaleString('id-ID')}</td>}
+                      {isColVisible('operasional') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.operasional || 0).toLocaleString('id-ID')}</td>}
+                      {isColVisible('nonOperasional') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.nonOperasional || 0).toLocaleString('id-ID')}</td>}
+                      {isColVisible('totalPengeluaran') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{Number(item.totalPengeluaran || 0).toLocaleString('id-ID')}</td>}
+                      {isColVisible('keterangan') && <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.keterangan || '-'}</td>}
+                      {isColVisible('username') && (
+                        <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
+                          {item.username || '-'}
+                        </td>
+                      )}
                       <td style={{ padding: '8px 10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span className={item.isConfirmed ? 'badge done' : 'badge pending'}>
