@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
+import { downloadProgressRekapPdf } from '@/lib/pdf-rekap'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronDown, Database, Download, ExternalLink, Eye, FileCheck2, FileSpreadsheet, History, LayoutDashboard, LogOut, Menu, MoreHorizontal, Pencil, Plus, RotateCw, Search, Settings, ShieldCheck, Trash2, Upload, UserRoundCheck, Users, UserRoundX, X } from 'lucide-react'
 
 type Tab = 'dashboard' | 'stage3' | 'negative' | 'kbli' | 'kbli_check' | 'konfirmasi_kbli' | 'check_tenaga_kerja' | 'seleksi_mitra' | 'progress_konfirmasi_kbli' | 'progress_tenaga_kerja' | 'aktivasi_akun' | 'progress_check' | 'users' | 'version_log'
@@ -5858,6 +5859,36 @@ function ProgressTenagaKerjaPage() {
     )
   }, [rows, search])
 
+  function exportProgressPdf() {
+    if (filtered.length === 0) return
+    const totalTarget = filtered.reduce((s, r) => s + r.target, 0)
+    const totalProgress = filtered.reduce((s, r) => s + r.progress, 0)
+    const totalSisa = filtered.reduce((s, r) => s + r.sisa, 0)
+    const totalPersentase = totalTarget > 0 ? Math.round((totalProgress / totalTarget) * 1000) / 10 : 0
+
+    downloadProgressRekapPdf({
+      title: 'Rekap Progress Check Tenaga Kerja, Pendapatan dan Keg. Utama',
+      subtitle: 'Rekapitulasi target, progress, sisa, dan persentase konfirmasi seluruh pegawai',
+      summary: {
+        totalPegawai: filtered.length,
+        totalTarget,
+        totalProgress,
+        totalSisa,
+        totalPersentase,
+      },
+      rows: filtered.map(r => ({
+        fullName: r.fullName,
+        userName: r.userName,
+        bidang: r.bidang,
+        target: r.target,
+        progress: r.progress,
+        sisa: r.sisa,
+        persentase: r.persentase,
+      })),
+      filename: `rekap_progress_tenaga_kerja_${new Date().toISOString().slice(0, 10)}.pdf`,
+    })
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -5866,9 +5897,14 @@ function ProgressTenagaKerjaPage() {
           <h1>Progress Check Tenaga Kerja, Pendapatan and Keg Utama</h1>
           <p className="muted">Rekapitulasi target, progress, sisa, dan persentase pengecekan tenaga kerja seluruh pegawai.</p>
         </div>
-        <button className="outline" onClick={loadProgress} disabled={loading}>
-          <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="outline" onClick={exportProgressPdf} disabled={loading || filtered.length === 0} title="Unduh rekapitulasi ke format PDF">
+            <Download style={{ width: 15, height: 15 }} /> Unduh Rekap PDF
+          </button>
+          <button className="outline" onClick={loadProgress} disabled={loading}>
+            <RotateCw className={loading ? 'spin' : ''} style={{ width: 15, height: 15 }} /> Muat Ulang
+          </button>
+        </div>
       </div>
 
       {error && (
