@@ -1,5 +1,8 @@
 === VERSION LOG - MONITORING KUALITAS DATA BPS TUBAN ===
 
+[1.01.28] - 2026-12-29 14:52 WIB | commit: 88b6346
+- add view column in check tenaga kerja (88b6346)
+
 [1.01.27] - 2026-12-29 14:28 WIB | commit: 5b09107
 - add export monitoring (5b09107)
 
