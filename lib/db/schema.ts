@@ -183,6 +183,7 @@ export const konfirmasiTenagaKerja = pgTable('konfirmasi_tenaga_kerja', {
   nonOperasional: numeric('non_operasional', { precision: 18, scale: 2 }).default('0'),
   totalPengeluaran: numeric('total_pengeluaran', { precision: 18, scale: 2 }).default('0'),
   keterangan: text('keterangan'),
+  catatan: text('catatan'),
   username: text('username'),
   status: text('status').default('Belum Dicek'),
   confirmedBy: text('confirmed_by'),

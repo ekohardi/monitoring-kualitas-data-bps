@@ -3750,6 +3750,7 @@ function KonfirmasiKbliPage({ currentUser }: { currentUser: any }) {
     { id: 'nonOperasional', label: 'non_operasional' },
     { id: 'totalPengeluaran', label: 'total_pengeluaran' },
     { id: 'keterangan', label: 'keterangan' },
+    { id: 'catatan', label: 'catatan' },
     { id: 'username', label: 'username' },
   ], [])
 
@@ -5220,6 +5221,7 @@ type CheckTenagaKerjaRecord = {
   nonOperasional: number
   totalPengeluaran: number
   keterangan: string
+  catatan: string
   username: string
   status: string
   isConfirmed: boolean
@@ -5250,7 +5252,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
   const [sudahCount, setSudahCount] = useState(0)
   const [belumCount, setBelumCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
-  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string; dibayar: string; tdkDibayar: string; pendapatan: string; gaji: string; kegUtama: string }>>({})
+  const [drafts, setDrafts] = useState<Record<number, { lk: string; pr: string; tot: string; dibayar: string; tdkDibayar: string; pendapatan: string; gaji: string; kegUtama: string; catatan: string }>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [toast, setToast] = useState('')
   const [importOpen, setImportOpen] = useState(false)
@@ -5289,6 +5291,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
     { id: 'nonOperasional', label: 'non_operasional' },
     { id: 'totalPengeluaran', label: 'total_pengeluaran' },
     { id: 'keterangan', label: 'keterangan' },
+    { id: 'catatan', label: 'catatan' },
     { id: 'username', label: 'username' },
   ], [])
 
@@ -5413,11 +5416,12 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
       pendapatan: item.pendapatan || '',
       gaji: item.gaji || '',
       kegUtama: item.kegUtama || '',
+      catatan: item.catatan || '',
     }
   }
 
-  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot' | 'dibayar' | 'tdkDibayar' | 'pendapatan' | 'gaji' | 'kegUtama', val: string) {
-    const clean = field === 'pendapatan' || field === 'gaji' || field === 'kegUtama' ? val : val.replace(/[^0-9]/g, '')
+  function updateDraft(item: CheckTenagaKerjaRecord, field: 'lk' | 'pr' | 'tot' | 'dibayar' | 'tdkDibayar' | 'pendapatan' | 'gaji' | 'kegUtama' | 'catatan', val: string) {
+    const clean = field === 'pendapatan' || field === 'gaji' || field === 'kegUtama' || field === 'catatan' ? val : val.replace(/[^0-9]/g, '')
     setDrafts(prev => {
       const cur = prev[item.id] || {
         lk: item.tkLakiKonfirm !== null ? String(item.tkLakiKonfirm) : '',
@@ -5428,6 +5432,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
         pendapatan: item.pendapatan || '',
         gaji: item.gaji || '',
         kegUtama: item.kegUtama || '',
+        catatan: item.catatan || '',
       }
       const next = { ...cur, [field]: clean }
       if (field === 'lk' || field === 'pr') {
@@ -5441,7 +5446,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
 
   async function saveRow(item: CheckTenagaKerjaRecord) {
     const d = getDraft(item)
-    if (d.lk === '' && d.pr === '' && d.tot === '' && d.dibayar === '' && d.tdkDibayar === '' && !d.pendapatan.trim() && !d.gaji.trim() && !d.kegUtama.trim()) {
+    if (d.lk === '' && d.pr === '' && d.tot === '' && d.dibayar === '' && d.tdkDibayar === '' && !d.pendapatan.trim() && !d.gaji.trim() && !d.kegUtama.trim() && !d.catatan.trim()) {
       window.alert('Isi minimal satu kolom konfirmasi tenaga kerja terlebih dahulu.')
       return
     }
@@ -5462,6 +5467,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
           pendapatan: d.pendapatan,
           gaji: d.gaji,
           kegUtama: d.kegUtama,
+          catatan: d.catatan,
           username: item.username || currentUser?.username || '',
           confirmedBy,
         }),
@@ -5493,13 +5499,13 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
       'assignment_id', 'code_identity', 'KEC', 'DESA', 'kategori', 'kbli_akhir',
       'nama_usaha', 'skala_usaha', 'tahun_operasi', 'tk_laki', 'tk_pr', 'total_tk_jkn',
       'tk_laki_konfirm', 'tk_pr_konfirm', 'total_tk_konfirm', 'tk_dibayar', 'tk_tdk_dibayar', 'pendapatan', 'gaji',
-      'keg_utama', 'biaya_produksi', 'biaya_pembelian', 'operasional', 'non_operasional', 'total_pengeluaran', 'keterangan',
+      'keg_utama', 'biaya_produksi', 'biaya_pembelian', 'operasional', 'non_operasional', 'total_pengeluaran', 'keterangan', 'catatan',
       'username',
     ]
     const sample = [
       'TBN-TK-010', '3523010010', 'Bancar', 'Bulu Meduro', 'G', '47111',
       'Warung Contoh', 'Mikro', '2021', '2', '3', '5', '', '', '', '', '', '15000000', '4500000',
-      'Perdagangan eceran barang kelontong', '0', '8000000', '1500000', '200000', '9700000', 'Sesuai kondisi lapangan',
+      'Perdagangan eceran barang kelontong', '0', '8000000', '1500000', '200000', '9700000', 'Sesuai kondisi lapangan', '',
       'dwi.santoso',
     ]
     const csvContent = `${headers.join(',')}\n${sample.map(v => `"${v}"`).join(',')}\n`
@@ -5799,6 +5805,7 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                 {isColVisible('nonOperasional') && renderSortHeader('non_operasional', 'non_operasional', { align: 'right' })}
                 {isColVisible('totalPengeluaran') && renderSortHeader('total_pengeluaran', 'total_pengeluaran', { align: 'right' })}
                 {isColVisible('keterangan') && renderSortHeader('keterangan', 'keterangan')}
+                {isColVisible('catatan') && renderSortHeader('catatan', 'catatan', { bg: '#f0f9ff', color: '#0369a1' })}
                 {isColVisible('username') && renderSortHeader('username', 'username')}
                 {renderSortHeader('status', 'Status / Aksi')}
               </tr>
@@ -5941,6 +5948,17 @@ function CheckTenagaKerjaPage({ currentUser }: { currentUser: any }) {
                       {isColVisible('nonOperasional') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace' }}>{Number(item.nonOperasional || 0).toLocaleString('id-ID')}</td>}
                       {isColVisible('totalPengeluaran') && <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{Number(item.totalPengeluaran || 0).toLocaleString('id-ID')}</td>}
                       {isColVisible('keterangan') && <td style={{ padding: '8px 10px', maxWidth: 220, whiteSpace: 'normal' }}>{item.keterangan || '-'}</td>}
+                      {isColVisible('catatan') && (
+                        <td style={{ padding: '8px 10px', background: '#f8fcff' }}>
+                          <input
+                            type="text"
+                            value={d.catatan}
+                            onChange={e => updateDraft(item, 'catatan', e.target.value)}
+                            placeholder="Isi catatan..."
+                            style={{ width: 200, padding: '5px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12.5 }}
+                          />
+                        </td>
+                      )}
                       {isColVisible('username') && (
                         <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#475569' }}>
                           {item.username || '-'}

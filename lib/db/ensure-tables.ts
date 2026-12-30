@@ -548,6 +548,7 @@ export async function ensureTables() {
         non_operasional NUMERIC(18, 2) DEFAULT 0,
         total_pengeluaran NUMERIC(18, 2) DEFAULT 0,
         keterangan TEXT,
+        catatan TEXT,
         username TEXT,
         status TEXT DEFAULT 'Belum Dicek',
         confirmed_by TEXT,
@@ -571,6 +572,7 @@ export async function ensureTables() {
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS non_operasional NUMERIC(18, 2) DEFAULT 0;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS total_pengeluaran NUMERIC(18, 2) DEFAULT 0;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS keterangan TEXT;
+      ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS catatan TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS username TEXT;
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Belum Dicek';
       ALTER TABLE konfirmasi_tenaga_kerja ADD COLUMN IF NOT EXISTS confirmed_by TEXT;
